@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Models;
+
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+#[Fillable(['name', 'email', 'phone', 'role', 'status', 'password'])]
+#[Hidden(['password', 'remember_token'])]
+class User extends Authenticatable
+{
+    /** @use HasFactory<UserFactory> */
+    use HasFactory, Notifiable;
+
+    public const ROLE_RECEPTION = 'reception';
+    public const ROLE_PRO = 'pro';
+    public const ROLE_DOCUMENTATION = 'documentation';
+    public const ROLE_ACCOUNT = 'account';
+    public const ROLE_HEAD = 'head';
+    public const ROLE_SUPERUSER = 'superuser';
+
+    public const ROLES = [
+        self::ROLE_RECEPTION => 'Reception',
+        self::ROLE_PRO => 'PRO',
+        self::ROLE_DOCUMENTATION => 'Documentation',
+        self::ROLE_ACCOUNT => 'Account',
+        self::ROLE_HEAD => 'Head',
+        self::ROLE_SUPERUSER => 'Superuser',
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
+
+    public function isSuperuser(): bool
+    {
+        return $this->role === self::ROLE_SUPERUSER;
+    }
+
+    public function isHead(): bool
+    {
+        return $this->role === self::ROLE_HEAD;
+    }
+
+    public function isAccount(): bool
+    {
+        return $this->role === self::ROLE_ACCOUNT;
+    }
+
+    public function isDocumentation(): bool
+    {
+        return $this->role === self::ROLE_DOCUMENTATION;
+    }
+
+    public function isPro(): bool
+    {
+        return $this->role === self::ROLE_PRO;
+    }
+
+    public function isReception(): bool
+    {
+        return $this->role === self::ROLE_RECEPTION;
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === 'active';
+    }
+
+    public function hasRole(string|array $roles): bool
+    {
+        if (is_array($roles)) {
+            return in_array($this->role, $roles, true);
+        }
+
+        return $this->role === $roles;
+    }
+}
