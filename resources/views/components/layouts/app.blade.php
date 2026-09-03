@@ -161,6 +161,56 @@
                     </a>
                 </div>
             </div>
+
+            <!-- Master Data Section -->
+            <div>
+                <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Master Data</p>
+                <div class="space-y-1">
+                    <a href="{{ route('superuser.countries.index') }}"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('superuser.countries.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
+                        <div class="flex items-center">
+                            <svg class="w-4 h-4 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span>Countries</span>
+                        </div>
+                        <span class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded font-mono">{{ \App\Models\Country::count() }}</span>
+                    </a>
+
+                    <a href="{{ route('superuser.jobs.index') }}"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('superuser.jobs.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
+                        <div class="flex items-center">
+                            <svg class="w-4 h-4 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                            </svg>
+                            <span>Job Trades</span>
+                        </div>
+                        <span class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded font-mono">{{ \App\Models\JobCategory::count() }}</span>
+                    </a>
+
+                    <a href="{{ route('superuser.document-types.index') }}"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('superuser.document-types.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
+                        <div class="flex items-center">
+                            <svg class="w-4 h-4 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            <span>Document Types</span>
+                        </div>
+                        <span class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded font-mono">{{ \App\Models\DocumentType::count() }}</span>
+                    </a>
+
+                    <a href="{{ route('superuser.expense-categories.index') }}"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('superuser.expense-categories.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
+                        <div class="flex items-center">
+                            <svg class="w-4 h-4 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span>Expense Categories</span>
+                        </div>
+                        <span class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded font-mono">{{ \App\Models\ExpenseCategory::count() }}</span>
+                    </a>
+                </div>
+            </div>
             @endif
         </nav>
 

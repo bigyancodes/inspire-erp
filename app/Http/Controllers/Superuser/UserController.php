@@ -28,8 +28,8 @@ class UserController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
             });
         }
 
@@ -42,6 +42,7 @@ class UserController extends Controller
     public function create(): View
     {
         $roles = User::ROLES;
+
         return view('superuser.users.create', compact('roles'));
     }
 
@@ -71,6 +72,7 @@ class UserController extends Controller
     public function edit(User $user): View
     {
         $roles = User::ROLES;
+
         return view('superuser.users.edit', compact('user', 'roles'));
     }
 

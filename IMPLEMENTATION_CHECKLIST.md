@@ -23,10 +23,10 @@ Use this file as the simple project tracker.
 - [x] Permission tests
 
 ## Phase 04 — Master Data
-- [ ] Countries
-- [ ] Jobs
-- [ ] Document types
-- [ ] Expense categories
+- [x] Countries
+- [x] Jobs
+- [x] Document types
+- [x] Expense categories
 
 ## Phase 05 — Companies/Demands
 - [ ] Company module

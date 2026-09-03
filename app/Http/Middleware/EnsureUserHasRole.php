@@ -11,7 +11,7 @@ class EnsureUserHasRole
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
@@ -37,7 +37,7 @@ class EnsureUserHasRole
         }
 
         if (! empty($roles) && ! in_array($user->role, $roles, true)) {
-            abort(403, 'Unauthorized. Your role (' . strtoupper($user->role) . ') does not have permission to access this page.');
+            abort(403, 'Unauthorized. Your role ('.strtoupper($user->role).') does not have permission to access this page.');
         }
 
         return $next($request);

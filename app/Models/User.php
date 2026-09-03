@@ -18,10 +18,15 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     public const ROLE_RECEPTION = 'reception';
+
     public const ROLE_PRO = 'pro';
+
     public const ROLE_DOCUMENTATION = 'documentation';
+
     public const ROLE_ACCOUNT = 'account';
+
     public const ROLE_HEAD = 'head';
+
     public const ROLE_SUPERUSER = 'superuser';
 
     public const ROLES = [
