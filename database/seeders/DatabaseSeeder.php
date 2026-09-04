@@ -70,6 +70,9 @@ class DatabaseSeeder extends Seeder
             User::updateOrCreate(['email' => $data['email']], $data);
         }
 
-        $this->call(MasterDataSeeder::class);
+        $this->call([
+            MasterDataSeeder::class,
+            CompanyDemandSeeder::class,
+        ]);
     }
 }

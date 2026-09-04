@@ -75,15 +75,38 @@
                         <span class="text-[9px] bg-slate-800 px-1.5 py-0.5 rounded text-slate-400 font-mono">P06</span>
                     </div>
 
-                    <div class="flex items-center justify-between px-3 py-2 rounded-xl text-slate-400 hover:text-white cursor-pointer hover:bg-slate-800/40">
+                    <a href="{{ route('companies.index') }}"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('companies.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
                         <div class="flex items-center">
-                            <svg class="w-4 h-4 mr-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-4 h-4 mr-3 {{ request()->routeIs('companies.*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                             </svg>
-                            <span>Companies & Demands</span>
+                            <span>Employers (Companies)</span>
                         </div>
-                        <span class="text-[9px] bg-slate-800 px-1.5 py-0.5 rounded text-slate-400 font-mono">P05</span>
-                    </div>
+                        <span class="text-[10px] {{ request()->routeIs('companies.*') ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300' }} px-1.5 py-0.5 rounded font-mono">{{ \App\Models\Company::count() }}</span>
+                    </a>
+
+                    <a href="{{ route('demands.index') }}"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('demands.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
+                        <div class="flex items-center">
+                            <svg class="w-4 h-4 mr-3 {{ request()->routeIs('demands.*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            <span>Demands & Quotas</span>
+                        </div>
+                        <span class="text-[10px] {{ request()->routeIs('demands.*') ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300' }} px-1.5 py-0.5 rounded font-mono">{{ \App\Models\Demand::count() }}</span>
+                    </a>
+
+                    <a href="{{ route('lots.search') }}"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('lots.*') ? 'bg-emerald-600 text-white font-semibold shadow-md shadow-emerald-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
+                        <div class="flex items-center">
+                            <svg class="w-4 h-4 mr-3 {{ request()->routeIs('lots.*') ? 'text-white' : 'text-emerald-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            <span>Lot Search Directory</span>
+                        </div>
+                        <span class="text-[10px] {{ request()->routeIs('lots.*') ? 'bg-white/20 text-white' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' }} px-1.5 py-0.5 rounded font-mono">LIVE</span>
+                    </a>
                 </div>
             </div>
             @endif

@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DemandController;
+use App\Http\Controllers\LotSearchController;
 use App\Http\Controllers\MasterData\CountryController;
 use App\Http\Controllers\MasterData\DocumentTypeController;
 use App\Http\Controllers\MasterData\ExpenseCategoryController;
@@ -28,6 +31,31 @@ Route::middleware('auth')->group(function () {
     // Profile & Password settings
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
+
+    // Phase 05: Lot Search (Available to all staff roles)
+    Route::get('/lots/search', [LotSearchController::class, 'index'])->name('lots.search');
+
+    // Phase 05: Companies Management
+    Route::middleware('role:superuser,head,pro')->group(function () {
+        Route::get('/companies/create', [CompanyController::class, 'create'])->name('companies.create');
+        Route::post('/companies', [CompanyController::class, 'store'])->name('companies.store');
+        Route::get('/companies/{company}/edit', [CompanyController::class, 'edit'])->name('companies.edit');
+        Route::put('/companies/{company}', [CompanyController::class, 'update'])->name('companies.update');
+        Route::post('/companies/{company}/toggle-status', [CompanyController::class, 'toggleStatus'])->name('companies.toggle-status');
+    });
+    Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
+    Route::get('/companies/{company}', [CompanyController::class, 'show'])->name('companies.show');
+
+    // Phase 05: Demands & Lots Management
+    Route::middleware('role:superuser,head,pro')->group(function () {
+        Route::get('/demands/create', [DemandController::class, 'create'])->name('demands.create');
+        Route::post('/demands', [DemandController::class, 'store'])->name('demands.store');
+        Route::get('/demands/{demand}/edit', [DemandController::class, 'edit'])->name('demands.edit');
+        Route::put('/demands/{demand}', [DemandController::class, 'update'])->name('demands.update');
+        Route::post('/demands/{demand}/toggle-status', [DemandController::class, 'toggleStatus'])->name('demands.toggle-status');
+    });
+    Route::get('/demands', [DemandController::class, 'index'])->name('demands.index');
+    Route::get('/demands/{demand}', [DemandController::class, 'show'])->name('demands.show');
 
     // Superuser only: Staff User Management & System Settings
     Route::prefix('superuser')->name('superuser.')->middleware('role:superuser')->group(function () {
