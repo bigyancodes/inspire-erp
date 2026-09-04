@@ -1,8 +1,8 @@
-# Manpower ERP — Master Development Plan
+# Inspire ERP — Master Development Plan
 
 ## Project Goal
 
-Build a fast, modern, shared-hosting-friendly ERP for an employment/manpower agency.
+Build a fast, modern, shared-hosting-friendly ERP for an overseas recruitment & employment agency.
 
 The ERP will manage the complete candidate lifecycle:
 

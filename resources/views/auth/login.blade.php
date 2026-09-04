@@ -15,7 +15,7 @@
                 </svg>
             </div>
             <div>
-                <h1 class="text-xl font-bold text-white tracking-tight">Manpower ERP</h1>
+                <h1 class="text-xl font-bold text-white tracking-tight">Inspire ERP</h1>
                 <p class="text-xs text-slate-400 font-medium">Enterprise Candidate & Agency System</p>
             </div>
         </div>

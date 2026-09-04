@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'Dashboard' }} - {{ config('app.name', 'Manpower ERP') }}</title>
+    <title>{{ $title ?? 'Dashboard' }} - {{ config('app.name', 'Inspire ERP') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="h-full font-sans antialiased text-slate-100 bg-slate-950 flex overflow-hidden selection:bg-indigo-500 selection:text-white"
@@ -29,11 +29,11 @@
         <div class="h-16 flex items-center justify-between px-5 border-b border-slate-800/80 bg-slate-900/50">
             <a href="{{ route('dashboard') }}" class="flex items-center space-x-3">
                 <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-400 flex items-center justify-center shadow-md shadow-indigo-500/20 text-white font-bold text-lg">
-                    M
+                    I
                 </div>
                 <div>
-                    <span class="text-sm font-bold text-white tracking-tight">MANPOWER ERP</span>
-                    <span class="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Overseas Agency</span>
+                    <span class="text-sm font-bold text-white tracking-tight">INSPIRE ERP</span>
+                    <span class="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Overseas Recruitment</span>
                 </div>
             </a>
             <button @click="sidebarOpen = false" class="lg:hidden text-slate-400 hover:text-white p-1">

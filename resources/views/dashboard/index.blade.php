@@ -14,7 +14,7 @@
                     <h1 class="text-2xl font-bold text-white mt-1">Welcome, {{ $user->name }}</h1>
                     <p class="text-xs text-slate-400 mt-1 max-w-2xl">
                         Logged in as <strong class="text-slate-200 uppercase font-mono">{{ $user->role }}</strong>. 
-                        Overseas Manpower ERP Operations & Candidate Lifecycle Management System.
+                        Overseas Recruitment ERP Operations & Candidate Lifecycle Management System.
                     </p>
                 </div>
                 <div class="flex items-center space-x-3">

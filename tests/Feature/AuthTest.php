@@ -15,7 +15,7 @@ class AuthTest extends TestCase
         $response = $this->get('/login');
 
         $response->assertStatus(200);
-        $response->assertSee('Manpower ERP');
+        $response->assertSee('Inspire ERP');
     }
 
     public function test_users_can_authenticate_using_the_login_screen(): void

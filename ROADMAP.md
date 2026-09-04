@@ -1,4 +1,4 @@
-# Manpower ERP — Development Roadmap
+# Inspire ERP — Development Roadmap
 
 ## Phase Overview
 
