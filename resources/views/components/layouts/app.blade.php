@@ -65,15 +65,16 @@
             <div>
                 <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Operations</p>
                 <div class="space-y-1">
-                    <div class="flex items-center justify-between px-3 py-2 rounded-xl text-slate-400 hover:text-white cursor-pointer hover:bg-slate-800/40">
+                    <a href="{{ route('candidates.index') }}"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('candidates.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
                         <div class="flex items-center">
-                            <svg class="w-4 h-4 mr-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-4 h-4 mr-3 {{ request()->routeIs('candidates.*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                             </svg>
                             <span>Candidates</span>
                         </div>
-                        <span class="text-[9px] bg-slate-800 px-1.5 py-0.5 rounded text-slate-400 font-mono">P06</span>
-                    </div>
+                        <span class="text-[10px] {{ request()->routeIs('candidates.*') ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300' }} px-1.5 py-0.5 rounded font-mono">{{ \App\Models\Candidate::count() }}</span>
+                    </a>
 
                     <a href="{{ route('companies.index') }}"
                         class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('companies.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">

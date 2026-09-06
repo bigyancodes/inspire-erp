@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Candidate;
+use App\Models\Demand;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -12,41 +14,53 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
-        // Sample metrics for UI display according to role
+        // Live metrics for UI display according to role
         $metrics = match ($user->role) {
             User::ROLE_SUPERUSER => [
-                'total_users' => User::count(),
-                'active_users' => User::where('status', 'active')->count(),
-                'system_health' => 'Optimal',
-                'backup_status' => 'Configured',
+                'total_candidates' => Candidate::count(),
+                'active_demands' => Demand::where('status', Demand::STATUS_ACTIVE)->count(),
+                'staff_users' => User::count(),
+                'system_health' => 'Optimal (Online)',
             ],
             User::ROLE_HEAD => [
-                'total_candidates' => 0,
-                'active_demands' => 0,
-                'deployed_this_month' => 0,
-                'total_revenue' => 'NPR 0',
+                'total_candidates' => Candidate::count(),
+                'active_demands' => Demand::where('status', Demand::STATUS_ACTIVE)->count(),
+                'in_process' => Candidate::whereIn('status', [
+                    Candidate::STATUS_SHORTLISTED,
+                    Candidate::STATUS_INTERVIEW,
+                    Candidate::STATUS_SELECTED,
+                ])->count(),
+                'deployed_candidates' => Candidate::where('status', Candidate::STATUS_DEPLOYED)->count(),
             ],
             User::ROLE_RECEPTION => [
-                'today_registrations' => 0,
-                'pending_documents' => 0,
-                'total_candidates' => 0,
+                'total_candidates' => Candidate::count(),
+                'registered_today' => Candidate::whereDate('created_at', today())->count(),
+                'active_lots' => Demand::where('status', Demand::STATUS_ACTIVE)->count(),
+                'pending_medicals' => Candidate::where('medical_status', Candidate::MEDICAL_PENDING)->count(),
             ],
             User::ROLE_PRO => [
-                'assigned_candidates' => 0,
-                'active_demands' => 0,
-                'interviews_scheduled' => 0,
+                'assigned_candidates' => Candidate::where('pro_id', $user->id)->count(),
+                'active_demands' => Demand::where('status', Demand::STATUS_ACTIVE)->count(),
+                'selected_candidates' => Candidate::where('pro_id', $user->id)->where('status', Candidate::STATUS_SELECTED)->count(),
+                'visa_stage' => Candidate::where('pro_id', $user->id)->whereIn('status', [
+                    Candidate::STATUS_VISA_APPLIED,
+                    Candidate::STATUS_VISA_RECEIVED,
+                ])->count(),
             ],
             User::ROLE_DOCUMENTATION => [
-                'pending_verifications' => 0,
-                'medical_in_progress' => 0,
-                'visa_processing' => 0,
-                'labour_in_progress' => 0,
+                'visa_processing' => Candidate::whereIn('status', [
+                    Candidate::STATUS_VISA_APPLIED,
+                    Candidate::STATUS_VISA_RECEIVED,
+                ])->count(),
+                'medically_fit' => Candidate::where('medical_status', Candidate::MEDICAL_FIT)->count(),
+                'selected_pool' => Candidate::where('status', Candidate::STATUS_SELECTED)->count(),
+                'ready_to_deploy' => Candidate::where('status', Candidate::STATUS_VISA_RECEIVED)->count(),
             ],
             User::ROLE_ACCOUNT => [
-                'receipts_today' => 'NPR 0',
-                'pending_approvals' => 0,
-                'expenses_today' => 'NPR 0',
-                'unpaid_invoices' => 0,
+                'registered_candidates' => Candidate::count(),
+                'selected_candidates' => Candidate::where('status', Candidate::STATUS_SELECTED)->count(),
+                'visa_issued' => Candidate::where('status', Candidate::STATUS_VISA_RECEIVED)->count(),
+                'deployed_candidates' => Candidate::where('status', Candidate::STATUS_DEPLOYED)->count(),
             ],
             default => [],
         };

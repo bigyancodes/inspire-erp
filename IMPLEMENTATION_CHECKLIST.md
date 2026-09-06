@@ -29,19 +29,19 @@ Use this file as the simple project tracker.
 - [x] Expense categories
 
 ## Phase 05 — Companies/Demands
-- [ ] Company module
-- [ ] Demand module
-- [ ] Demand jobs
-- [ ] Lot search
+- [x] Company module
+- [x] Demand module
+- [x] Demand jobs
+- [x] Lot search
 
 ## Phase 06 — Candidates
-- [ ] Candidate create
-- [ ] Candidate code
-- [ ] Duplicate passport block
-- [ ] Search
-- [ ] Candidate profile
-- [ ] PRO assignment
-- [ ] Demand/job assignment
+- [x] Candidate create
+- [x] Candidate code
+- [x] Duplicate passport block
+- [x] Search
+- [x] Candidate profile
+- [x] PRO assignment
+- [x] Demand/job assignment
 
 ## Phase 07 — Documentation
 - [ ] Upload

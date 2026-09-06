@@ -73,6 +73,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             MasterDataSeeder::class,
             CompanyDemandSeeder::class,
+            CandidateSeeder::class,
         ]);
     }
 }

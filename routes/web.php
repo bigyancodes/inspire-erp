@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CandidateController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemandController;
@@ -56,6 +57,25 @@ Route::middleware('auth')->group(function () {
     });
     Route::get('/demands', [DemandController::class, 'index'])->name('demands.index');
     Route::get('/demands/{demand}', [DemandController::class, 'show'])->name('demands.show');
+
+    // Phase 06: Candidates Management & Registration Core
+    Route::get('/candidates/check-passport', [CandidateController::class, 'checkPassport'])->name('candidates.check-passport');
+
+    Route::middleware('role:superuser,head,pro,reception')->group(function () {
+        Route::get('/candidates/create', [CandidateController::class, 'create'])->name('candidates.create');
+        Route::post('/candidates', [CandidateController::class, 'store'])->name('candidates.store');
+        Route::get('/candidates/{candidate}/edit', [CandidateController::class, 'edit'])->name('candidates.edit');
+        Route::put('/candidates/{candidate}', [CandidateController::class, 'update'])->name('candidates.update');
+        Route::post('/candidates/{candidate}/assign-demand', [CandidateController::class, 'assignDemand'])->name('candidates.assign-demand');
+        Route::post('/candidates/{candidate}/update-status', [CandidateController::class, 'updateStatus'])->name('candidates.update-status');
+    });
+
+    Route::middleware('role:superuser,head')->group(function () {
+        Route::delete('/candidates/{candidate}', [CandidateController::class, 'destroy'])->name('candidates.destroy');
+    });
+
+    Route::get('/candidates', [CandidateController::class, 'index'])->name('candidates.index');
+    Route::get('/candidates/{candidate}', [CandidateController::class, 'show'])->name('candidates.show');
 
     // Superuser only: Staff User Management & System Settings
     Route::prefix('superuser')->name('superuser.')->middleware('role:superuser')->group(function () {

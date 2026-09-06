@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -93,5 +94,21 @@ class User extends Authenticatable
         }
 
         return $this->role === $roles;
+    }
+
+    /**
+     * Candidates assigned to this staff member / PRO.
+     */
+    public function assignedCandidates(): HasMany
+    {
+        return $this->hasMany(Candidate::class, 'pro_id');
+    }
+
+    /**
+     * Candidates registered by this staff member.
+     */
+    public function registeredCandidates(): HasMany
+    {
+        return $this->hasMany(Candidate::class, 'created_by');
     }
 }

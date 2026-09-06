@@ -104,6 +104,14 @@ class Demand extends Model
     }
 
     /**
+     * Candidates assigned to this demand.
+     */
+    public function candidates(): HasMany
+    {
+        return $this->hasMany(Candidate::class);
+    }
+
+    /**
      * Staff member who created the demand.
      */
     public function creator(): BelongsTo
