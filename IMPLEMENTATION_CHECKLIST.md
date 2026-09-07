@@ -44,12 +44,12 @@ Use this file as the simple project tracker.
 - [x] Demand/job assignment
 
 ## Phase 07 — Documentation
-- [ ] Upload
-- [ ] Private storage
-- [ ] Versions
-- [ ] Verify
-- [ ] Reject
-- [ ] Checklist
+- [x] Upload
+- [x] Private storage
+- [x] Versions
+- [x] Verify
+- [x] Reject
+- [x] Checklist
 
 ## Phase 08 — Processing
 - [ ] Medical

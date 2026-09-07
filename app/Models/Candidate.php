@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Candidate extends Model
@@ -205,6 +206,66 @@ class Candidate extends Model
     public function demandJob(): BelongsTo
     {
         return $this->belongsTo(DemandJob::class, 'demand_job_id');
+    }
+
+    /**
+     * All uploaded documents (including previous versions).
+     */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(CandidateDocument::class);
+    }
+
+    /**
+     * Current active versions of candidate documents.
+     */
+    public function currentDocuments(): HasMany
+    {
+        return $this->hasMany(CandidateDocument::class)->where('is_current', true);
+    }
+
+    /**
+     * Get document compliance checklist summary against active required document types.
+     *
+     * @return array<string, mixed>
+     */
+    public function getComplianceSummary(): array
+    {
+        $allTypes = DocumentType::where('status', 'active')->orderBy('is_required', 'desc')->orderBy('name')->get();
+        $currentDocs = $this->currentDocuments()->with('verifier')->get()->keyBy('document_type_id');
+
+        $items = [];
+        $totalRequired = 0;
+        $verifiedRequired = 0;
+
+        foreach ($allTypes as $type) {
+            $doc = $currentDocs->get($type->id);
+            $status = $doc ? $doc->verification_status : 'missing';
+
+            if ($type->is_required) {
+                $totalRequired++;
+                if ($status === CandidateDocument::STATUS_VERIFIED) {
+                    $verifiedRequired++;
+                }
+            }
+
+            $items[] = [
+                'type' => $type,
+                'document' => $doc,
+                'status' => $status,
+                'is_required' => $type->is_required,
+            ];
+        }
+
+        $percentage = $totalRequired > 0 ? (int) round(($verifiedRequired / $totalRequired) * 100) : 100;
+
+        return [
+            'items' => $items,
+            'total_required' => $totalRequired,
+            'verified_required' => $verifiedRequired,
+            'percentage' => $percentage,
+            'is_compliant' => $verifiedRequired >= $totalRequired && $totalRequired > 0,
+        ];
     }
 
     /**

@@ -2,9 +2,11 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CandidateController;
+use App\Http\Controllers\CandidateDocumentController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemandController;
+use App\Http\Controllers\DocumentVerificationController;
 use App\Http\Controllers\LotSearchController;
 use App\Http\Controllers\MasterData\CountryController;
 use App\Http\Controllers\MasterData\DocumentTypeController;
@@ -76,6 +78,28 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/candidates', [CandidateController::class, 'index'])->name('candidates.index');
     Route::get('/candidates/{candidate}', [CandidateController::class, 'show'])->name('candidates.show');
+
+    // Phase 07: Candidate Document Management & Verification
+    Route::get('/documentation/verification-queue', [DocumentVerificationController::class, 'index'])
+        ->name('documents.queue')
+        ->middleware('role:superuser,head,documentation');
+
+    // Document Manager & Secure Streaming
+    Route::get('/candidates/{candidate}/documents', [CandidateDocumentController::class, 'index'])->name('candidates.documents.index');
+    Route::get('/candidates/{candidate}/documents/{document}/download', [CandidateDocumentController::class, 'download'])->name('candidates.documents.download');
+    Route::get('/candidates/{candidate}/documents/{document}/preview', [CandidateDocumentController::class, 'preview'])->name('candidates.documents.preview');
+
+    // Document Upload (Operational staff: reception, pro, documentation, head, superuser)
+    Route::post('/candidates/{candidate}/documents', [CandidateDocumentController::class, 'store'])
+        ->name('candidates.documents.store')
+        ->middleware('role:superuser,head,documentation,pro,reception');
+
+    // Document Verification & Rejection (Documentation, Head, Superuser)
+    Route::middleware('role:superuser,head,documentation')->group(function () {
+        Route::post('/candidates/{candidate}/documents/{document}/verify', [CandidateDocumentController::class, 'verify'])->name('candidates.documents.verify');
+        Route::post('/candidates/{candidate}/documents/{document}/reject', [CandidateDocumentController::class, 'reject'])->name('candidates.documents.reject');
+        Route::delete('/candidates/{candidate}/documents/{document}', [CandidateDocumentController::class, 'destroy'])->name('candidates.documents.destroy');
+    });
 
     // Superuser only: Staff User Management & System Settings
     Route::prefix('superuser')->name('superuser.')->middleware('role:superuser')->group(function () {

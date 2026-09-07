@@ -61,6 +61,14 @@
                     Print Dossier
                 </button>
 
+                <a href="{{ route('candidates.documents.index', $candidate) }}"
+                    class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30 border border-emerald-500/30 transition">
+                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Document Vault
+                </a>
+
                 @if(auth()->user()->hasRole(['superuser', 'head', 'pro', 'reception']))
                 <a href="{{ route('candidates.edit', $candidate) }}"
                     class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition">
@@ -321,6 +329,32 @@
 
             <!-- Right Column (1/3 width): Recruitment Assignment & Quick Actions -->
             <div class="space-y-6">
+
+                <!-- Document Compliance Status Card -->
+                @php $compliance = $candidate->getComplianceSummary(); @endphp
+                <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-xl space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
+                        <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Document Checklist</h2>
+                        <span class="text-xs font-mono font-bold {{ $compliance['is_compliant'] ? 'text-emerald-400' : 'text-amber-400' }}">
+                            {{ $compliance['percentage'] }}%
+                        </span>
+                    </div>
+
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                        <div class="h-full rounded-full transition-all duration-500 {{ $compliance['is_compliant'] ? 'bg-emerald-500' : ($compliance['percentage'] >= 50 ? 'bg-amber-500' : 'bg-rose-500') }}"
+                            style="width: {{ $compliance['percentage'] }}%"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between text-xs text-slate-300">
+                        <span>Verified Documents:</span>
+                        <span class="font-bold text-white">{{ $compliance['verified_required'] }} / {{ $compliance['total_required'] }} Required</span>
+                    </div>
+
+                    <a href="{{ route('candidates.documents.index', $candidate) }}"
+                        class="w-full flex items-center justify-center py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                        Open Document Vault ↗
+                    </a>
+                </div>
 
                 <!-- Assignment Card -->
                 <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-xl space-y-4">

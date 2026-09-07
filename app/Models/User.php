@@ -111,4 +111,20 @@ class User extends Authenticatable
     {
         return $this->hasMany(Candidate::class, 'created_by');
     }
+
+    /**
+     * Candidate documents uploaded by this staff member.
+     */
+    public function uploadedDocuments(): HasMany
+    {
+        return $this->hasMany(CandidateDocument::class, 'uploaded_by');
+    }
+
+    /**
+     * Candidate documents verified by this staff member.
+     */
+    public function verifiedDocuments(): HasMany
+    {
+        return $this->hasMany(CandidateDocument::class, 'verified_by');
+    }
 }

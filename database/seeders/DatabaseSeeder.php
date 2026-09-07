@@ -74,6 +74,7 @@ class DatabaseSeeder extends Seeder
             MasterDataSeeder::class,
             CompanyDemandSeeder::class,
             CandidateSeeder::class,
+            CandidateDocumentSeeder::class,
         ]);
     }
 }
