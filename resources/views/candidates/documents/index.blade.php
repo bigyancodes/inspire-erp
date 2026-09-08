@@ -1,17 +1,17 @@
 <x-layouts.app title="Document Checklist & Files — {{ $candidate->full_name }} ({{ $candidate->candidate_code }})">
     <div class="space-y-6 max-w-7xl mx-auto"
         x-data="{
-            uploadModal: false,
+            uploadModal: {{ $errors->any() ? 'true' : 'false' }},
             rejectModal: false,
             rejectDocId: null,
             rejectDocName: '',
-            selectedTypeId: '',
+            selectedTypeId: '{{ old('document_type_id', '') }}',
             previewModal: false,
             previewUrl: '',
             previewTitle: '',
 
             openUpload(typeId = '') {
-                this.selectedTypeId = typeId;
+                this.selectedTypeId = typeId ? String(typeId) : '';
                 this.uploadModal = true;
             },
 
@@ -359,30 +359,34 @@
                             class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
                             <option value="">-- Choose Document Type --</option>
                             @foreach($activeTypes as $t)
-                                <option value="{{ $t->id }}">
+                                <option :value="'{{ $t->id }}'" value="{{ $t->id }}">
                                     {{ $t->name }} ({{ $t->is_required ? 'Required' : 'Optional' }})
                                 </option>
                             @endforeach
                         </select>
+                        @error('document_type_id') <p class="text-rose-400 text-[11px] mt-1">{{ $message }}</p> @enderror
                     </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-300 mb-1">Choose File <span class="text-rose-400">*</span></label>
                         <input type="file" name="document_file" required
                             class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500">
-                        <p class="text-[10px] text-slate-400 mt-1">Allowed formats: PDF, JPG, PNG. Files are stored in private encrypted storage.</p>
+                        <p class="text-[10px] text-slate-400 mt-1">Allowed formats: PDF, JPG, JPEG, PNG. Files are stored in private encrypted storage.</p>
+                        @error('document_file') <p class="text-rose-400 text-[11px] mt-1">{{ $message }}</p> @enderror
                     </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-300 mb-1">Document Expiry Date (if applicable)</label>
-                        <input type="date" name="expiry_date"
+                        <input type="date" name="expiry_date" value="{{ old('expiry_date') }}"
                             class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+                        @error('expiry_date') <p class="text-rose-400 text-[11px] mt-1">{{ $message }}</p> @enderror
                     </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-300 mb-1">Notes / Remarks</label>
                         <textarea name="notes" rows="2" placeholder="e.g. Attested copy from embassy, clear scan..."
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"></textarea>
+                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">{{ old('notes') }}</textarea>
+                        @error('notes') <p class="text-rose-400 text-[11px] mt-1">{{ $message }}</p> @enderror
                     </div>
 
                     <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-800">

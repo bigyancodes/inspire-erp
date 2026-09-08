@@ -68,10 +68,15 @@ class CandidateDocumentController extends Controller
             'document_file' => [
                 'required',
                 'file',
-                'mimes:'.implode(',', $allowedExts),
                 'max:'.$maxKb,
+                function ($attribute, $value, $fail) use ($allowedExts) {
+                    $ext = strtolower($value->getClientOriginalExtension());
+                    if (! in_array($ext, $allowedExts)) {
+                        $fail('The document file must be one of the allowed formats: '.strtoupper(implode(', ', $allowedExts)).'.');
+                    }
+                },
             ],
-            'expiry_date' => [$docType->has_expiry ? 'required' : 'nullable', 'date'],
+            'expiry_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
