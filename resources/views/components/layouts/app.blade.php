@@ -133,15 +133,19 @@
                         @endif
                     </a>
 
-                    <div class="flex items-center justify-between px-3 py-2 rounded-xl text-slate-400 hover:text-white cursor-pointer hover:bg-slate-800/40">
+                    <a href="{{ route('processing.index') }}"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('processing.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
                         <div class="flex items-center">
-                            <svg class="w-4 h-4 mr-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-4 h-4 mr-3 {{ request()->routeIs('processing.*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                             </svg>
                             <span>Medical, Visa & FEIMS</span>
                         </div>
-                        <span class="text-[9px] bg-slate-800 px-1.5 py-0.5 rounded text-slate-400 font-mono">P08</span>
-                    </div>
+                        @php
+                            $activeProcCount = \App\Models\CandidateProcessing::where('current_stage', '!=', \App\Models\CandidateProcessing::STAGE_COMPLETED)->count();
+                        @endphp
+                        <span class="text-[10px] {{ request()->routeIs('processing.*') ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400' }} px-1.5 py-0.5 rounded font-mono">{{ $activeProcCount }}</span>
+                    </a>
                 </div>
             </div>
             @endif

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Candidate extends Model
@@ -222,6 +223,32 @@ class Candidate extends Model
     public function currentDocuments(): HasMany
     {
         return $this->hasMany(CandidateDocument::class)->where('is_current', true);
+    }
+
+    /**
+     * Deployment processing lifecycle milestones (Medical, MOL, Visa, FEIMS, Flight).
+     */
+    public function processing(): HasOne
+    {
+        return $this->hasOne(CandidateProcessing::class);
+    }
+
+    /**
+     * Physical passport custody movement history.
+     */
+    public function passportMovements(): HasMany
+    {
+        return $this->hasMany(PassportMovement::class)->latest('movement_date');
+    }
+
+    /**
+     * Retrieve or initialize processing record for candidate.
+     */
+    public function getOrCreateProcessing(): CandidateProcessing
+    {
+        return $this->processing ?: $this->processing()->create([
+            'current_stage' => CandidateProcessing::STAGE_MEDICAL,
+        ]);
     }
 
     /**

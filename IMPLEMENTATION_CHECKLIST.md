@@ -52,13 +52,13 @@ Use this file as the simple project tracker.
 - [x] Checklist
 
 ## Phase 08 — Processing
-- [ ] Medical
-- [ ] MOL
-- [ ] Visa
-- [ ] Labour/FEIMS
-- [ ] Ticket
-- [ ] Deployment
-- [ ] Passport movement
+- [x] Medical
+- [x] MOL
+- [x] Visa
+- [x] Labour/FEIMS
+- [x] Ticket
+- [x] Deployment
+- [x] Passport movement
 
 ## Phase 09 — Accounts
 - [ ] Candidate payment

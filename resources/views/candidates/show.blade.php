@@ -69,6 +69,14 @@
                     Document Vault
                 </a>
 
+                <a href="{{ route('processing.show', $candidate) }}"
+                    class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30 border border-indigo-500/30 transition">
+                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                    </svg>
+                    Processing Pipeline
+                </a>
+
                 @if(auth()->user()->hasRole(['superuser', 'head', 'pro', 'reception']))
                 <a href="{{ route('candidates.edit', $candidate) }}"
                     class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition">
@@ -353,6 +361,38 @@
                     <a href="{{ route('candidates.documents.index', $candidate) }}"
                         class="w-full flex items-center justify-center py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
                         Open Document Vault ↗
+                    </a>
+                </div>
+
+                <!-- Processing Pipeline Status Card -->
+                @php
+                    $processing = $candidate->processing;
+                @endphp
+                <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-xl space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+                        <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Processing Pipeline</h2>
+                        @if($processing)
+                            <span class="text-[11px] font-mono font-bold text-indigo-400">{{ $processing->overall_progress_percent }}%</span>
+                        @endif
+                    </div>
+
+                    @if($processing)
+                        <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-500 {{ $processing->overall_progress_percent >= 100 ? 'bg-emerald-500' : 'bg-indigo-500' }}"
+                                style="width: {{ $processing->overall_progress_percent }}%"></div>
+                        </div>
+
+                        <div class="flex items-center justify-between text-xs text-slate-300">
+                            <span>Active Milestone:</span>
+                            <span class="font-bold text-white capitalize">{{ \App\Models\CandidateProcessing::STAGES[$processing->current_stage] ?? $processing->current_stage }}</span>
+                        </div>
+                    @else
+                        <p class="text-xs text-slate-400">Initialize pipeline stages to track medical, visa, and FEIMS clearance.</p>
+                    @endif
+
+                    <a href="{{ route('processing.show', $candidate) }}"
+                        class="w-full flex items-center justify-center py-2 px-3 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition">
+                        Open Processing Dossier ↗
                     </a>
                 </div>
 

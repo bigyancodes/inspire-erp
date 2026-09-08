@@ -127,4 +127,12 @@ class User extends Authenticatable
     {
         return $this->hasMany(CandidateDocument::class, 'verified_by');
     }
+
+    /**
+     * Physical passport movements logged by this staff member.
+     */
+    public function handledPassportMovements(): HasMany
+    {
+        return $this->hasMany(PassportMovement::class, 'handled_by');
+    }
 }

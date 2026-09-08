@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CandidateController;
 use App\Http\Controllers\CandidateDocumentController;
+use App\Http\Controllers\CandidateProcessingController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemandController;
@@ -99,6 +100,19 @@ Route::middleware('auth')->group(function () {
         Route::post('/candidates/{candidate}/documents/{document}/verify', [CandidateDocumentController::class, 'verify'])->name('candidates.documents.verify');
         Route::post('/candidates/{candidate}/documents/{document}/reject', [CandidateDocumentController::class, 'reject'])->name('candidates.documents.reject');
         Route::delete('/candidates/{candidate}/documents/{document}', [CandidateDocumentController::class, 'destroy'])->name('candidates.documents.destroy');
+    });
+
+    // Phase 08: Processing Pipeline & Deployment
+    Route::get('/processing', [CandidateProcessingController::class, 'index'])->name('processing.index');
+    Route::get('/processing/{candidate}', [CandidateProcessingController::class, 'show'])->name('processing.show');
+
+    Route::middleware('role:superuser,head,documentation')->group(function () {
+        Route::post('/processing/{candidate}/medical', [CandidateProcessingController::class, 'updateMedical'])->name('processing.medical');
+        Route::post('/processing/{candidate}/mol', [CandidateProcessingController::class, 'updateMol'])->name('processing.mol');
+        Route::post('/processing/{candidate}/visa', [CandidateProcessingController::class, 'updateVisa'])->name('processing.visa');
+        Route::post('/processing/{candidate}/labour', [CandidateProcessingController::class, 'updateLabour'])->name('processing.labour');
+        Route::post('/processing/{candidate}/deployment', [CandidateProcessingController::class, 'updateDeployment'])->name('processing.deployment');
+        Route::post('/processing/{candidate}/passport-movement', [CandidateProcessingController::class, 'logPassportMovement'])->name('processing.passport-movement');
     });
 
     // Superuser only: Staff User Management & System Settings
