@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['name', 'code', 'applicable_to', 'status'])]
 class ExpenseCategory extends Model
@@ -22,6 +23,11 @@ class ExpenseCategory extends Model
         self::APPLICABLE_AGENCY => 'Agency Overhead',
         self::APPLICABLE_BOTH => 'Both (Candidate & Agency)',
     ];
+
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(Expense::class);
+    }
 
     public function isActive(): bool
     {

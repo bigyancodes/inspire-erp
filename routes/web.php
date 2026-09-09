@@ -1,19 +1,25 @@
 <?php
 
+use App\Http\Controllers\AccountsController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CandidateController;
 use App\Http\Controllers\CandidateDocumentController;
+use App\Http\Controllers\CandidateLedgerController;
+use App\Http\Controllers\CandidatePaymentController;
 use App\Http\Controllers\CandidateProcessingController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemandController;
 use App\Http\Controllers\DocumentVerificationController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\LotSearchController;
 use App\Http\Controllers\MasterData\CountryController;
 use App\Http\Controllers\MasterData\DocumentTypeController;
 use App\Http\Controllers\MasterData\ExpenseCategoryController;
 use App\Http\Controllers\MasterData\JobCategoryController;
+use App\Http\Controllers\ProCommissionController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\Superuser\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -113,6 +119,101 @@ Route::middleware('auth')->group(function () {
         Route::post('/processing/{candidate}/labour', [CandidateProcessingController::class, 'updateLabour'])->name('processing.labour');
         Route::post('/processing/{candidate}/deployment', [CandidateProcessingController::class, 'updateDeployment'])->name('processing.deployment');
         Route::post('/processing/{candidate}/passport-movement', [CandidateProcessingController::class, 'logPassportMovement'])->name('processing.passport-movement');
+    });
+
+    // Phase 09: Accounts & Finance Core
+    Route::get('/accounts', [AccountsController::class, 'index'])
+        ->name('accounts.index')
+        ->middleware('role:superuser,head,account');
+
+    // Candidate Payments & Receipts
+    Route::get('/accounts/payments', [CandidatePaymentController::class, 'index'])
+        ->name('accounts.payments.index')
+        ->middleware('role:superuser,head,account,reception');
+    Route::get('/accounts/payments/create', [CandidatePaymentController::class, 'create'])
+        ->name('accounts.payments.create')
+        ->middleware('role:superuser,head,account,reception');
+    Route::post('/accounts/payments', [CandidatePaymentController::class, 'store'])
+        ->name('accounts.payments.store')
+        ->middleware('role:superuser,head,account,reception');
+    Route::get('/accounts/payments/{payment}/receipt', [CandidatePaymentController::class, 'receipt'])
+        ->name('accounts.payments.receipt')
+        ->middleware('role:superuser,head,account,reception');
+    Route::post('/accounts/payments/{payment}/cancel', [CandidatePaymentController::class, 'cancel'])
+        ->name('accounts.payments.cancel')
+        ->middleware('role:superuser,head,account');
+
+    // Candidate Statement & Running Ledger
+    Route::get('/candidates/{candidate}/ledger', [CandidateLedgerController::class, 'show'])
+        ->name('candidates.ledger.show')
+        ->middleware('role:superuser,head,account,pro,reception');
+    Route::put('/candidates/{candidate}/fee', [CandidateLedgerController::class, 'updateFee'])
+        ->name('candidates.ledger.update-fee')
+        ->middleware('role:superuser,head,account');
+    Route::get('/candidates/{candidate}/ledger/print', [CandidateLedgerController::class, 'printStatement'])
+        ->name('candidates.ledger.print')
+        ->middleware('role:superuser,head,account,pro,reception');
+
+    // Expenses & Approvals
+    Route::get('/accounts/expenses', [ExpenseController::class, 'index'])
+        ->name('accounts.expenses.index')
+        ->middleware('role:superuser,head,account');
+    Route::get('/accounts/expenses/create', [ExpenseController::class, 'create'])
+        ->name('accounts.expenses.create')
+        ->middleware('role:superuser,head,account');
+    Route::post('/accounts/expenses', [ExpenseController::class, 'store'])
+        ->name('accounts.expenses.store')
+        ->middleware('role:superuser,head,account');
+    Route::get('/accounts/expenses/{expense}', [ExpenseController::class, 'show'])
+        ->name('accounts.expenses.show')
+        ->middleware('role:superuser,head,account');
+    Route::post('/accounts/expenses/{expense}/approve', [ExpenseController::class, 'approve'])
+        ->name('accounts.expenses.approve')
+        ->middleware('role:superuser,head');
+    Route::post('/accounts/expenses/{expense}/reject', [ExpenseController::class, 'reject'])
+        ->name('accounts.expenses.reject')
+        ->middleware('role:superuser,head');
+
+    // PRO Commissions
+    Route::get('/accounts/commissions', [ProCommissionController::class, 'index'])
+        ->name('accounts.commissions.index')
+        ->middleware('role:superuser,head,account,pro');
+    Route::get('/accounts/commissions/create', [ProCommissionController::class, 'create'])
+        ->name('accounts.commissions.create')
+        ->middleware('role:superuser,head,account');
+    Route::post('/accounts/commissions', [ProCommissionController::class, 'store'])
+        ->name('accounts.commissions.store')
+        ->middleware('role:superuser,head,account');
+    Route::post('/accounts/commissions/{commission}/approve', [ProCommissionController::class, 'approve'])
+        ->name('accounts.commissions.approve')
+        ->middleware('role:superuser,head');
+    Route::post('/accounts/commissions/{commission}/pay', [ProCommissionController::class, 'pay'])
+        ->name('accounts.commissions.pay')
+        ->middleware('role:superuser,head,account');
+
+    // Phase 10: Operational Reports & Analytics (Milestone E)
+    Route::middleware('role:superuser,head,account,documentation')->group(function () {
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+
+        // Candidate Lifecycle Report
+        Route::get('/reports/candidates', [ReportController::class, 'candidates'])->name('reports.candidates');
+        Route::get('/reports/candidates/export-csv', [ReportController::class, 'exportCandidatesCsv'])->name('reports.candidates.export-csv');
+        Route::get('/reports/candidates/print', [ReportController::class, 'printCandidates'])->name('reports.candidates.print');
+
+        // Demand Quota Fulfillment Report
+        Route::get('/reports/demands', [ReportController::class, 'demands'])->name('reports.demands');
+        Route::get('/reports/demands/export-csv', [ReportController::class, 'exportDemandsCsv'])->name('reports.demands.export-csv');
+        Route::get('/reports/demands/print', [ReportController::class, 'printDemands'])->name('reports.demands.print');
+
+        // PRO Performance Report
+        Route::get('/reports/pro-performance', [ReportController::class, 'proPerformance'])->name('reports.pro-performance');
+        Route::get('/reports/pro-performance/export-csv', [ReportController::class, 'exportProPerformanceCsv'])->name('reports.pro-performance.export-csv');
+        Route::get('/reports/pro-performance/print', [ReportController::class, 'printProPerformance'])->name('reports.pro-performance.print');
+
+        // Finance Audit & Ledger Report
+        Route::get('/reports/finance', [ReportController::class, 'finance'])->name('reports.finance');
+        Route::get('/reports/finance/export-csv', [ReportController::class, 'exportFinanceCsv'])->name('reports.finance.export-csv');
+        Route::get('/reports/finance/print', [ReportController::class, 'printFinance'])->name('reports.finance.print');
     });
 
     // Superuser only: Staff User Management & System Settings

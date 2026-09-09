@@ -52,6 +52,8 @@ class CandidateFactory extends Factory
             'pro_id' => null,
             'created_by' => null,
             'notes' => fake()->optional(0.3)->sentence(),
+            'agreed_amount' => fake()->randomElement([80000, 100000, 120000, 150000]),
+            'discount_amount' => fake()->randomElement([0, 0, 5000, 10000]),
         ];
     }
 

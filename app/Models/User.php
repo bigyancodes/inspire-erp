@@ -135,4 +135,66 @@ class User extends Authenticatable
     {
         return $this->hasMany(PassportMovement::class, 'handled_by');
     }
+
+    /**
+     * PRO commissions earned by this user.
+     */
+    public function proCommissions(): HasMany
+    {
+        return $this->hasMany(ProCommission::class, 'pro_id');
+    }
+
+    /**
+     * Candidate payments / receipts issued by this staff member.
+     */
+    public function candidatePaymentsReceived(): HasMany
+    {
+        return $this->hasMany(CandidatePayment::class, 'received_by');
+    }
+
+    /**
+     * Expenses recorded by this staff member.
+     */
+    public function recordedExpenses(): HasMany
+    {
+        return $this->hasMany(Expense::class, 'recorded_by');
+    }
+
+    /**
+     * Expenses approved by this head / manager.
+     */
+    public function approvedExpenses(): HasMany
+    {
+        return $this->hasMany(Expense::class, 'approved_by');
+    }
+
+    /**
+     * Total commissions earned (approved + paid) for this PRO.
+     */
+    public function totalProCommissionsEarned(): float
+    {
+        return (float) $this->proCommissions()
+            ->whereIn('status', [ProCommission::STATUS_APPROVED, ProCommission::STATUS_PAID])
+            ->sum('amount');
+    }
+
+    /**
+     * Total commissions actually paid out to this PRO.
+     */
+    public function totalProCommissionsPaid(): float
+    {
+        return (float) $this->proCommissions()
+            ->where('status', ProCommission::STATUS_PAID)
+            ->sum('amount');
+    }
+
+    /**
+     * Total commissions pending approval or pending disbursement.
+     */
+    public function totalProCommissionsPending(): float
+    {
+        return (float) $this->proCommissions()
+            ->where('status', ProCommission::STATUS_PENDING)
+            ->sum('amount');
+    }
 }

@@ -69,6 +69,14 @@
                     Document Vault
                 </a>
 
+                <a href="{{ route('candidates.ledger.show', $candidate) }}"
+                    class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-600/20 text-amber-300 hover:bg-amber-600/30 border border-amber-500/30 transition">
+                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                    Accounts Ledger
+                </a>
+
                 <a href="{{ route('processing.show', $candidate) }}"
                     class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30 border border-indigo-500/30 transition">
                     <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -362,6 +370,44 @@
                         class="w-full flex items-center justify-center py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
                         Open Document Vault ↗
                     </a>
+                </div>
+
+                <!-- Financial Ledger Summary Widget -->
+                @php $financialSummary = $candidate->getFinancialSummary(); @endphp
+                <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-xl space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+                        <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Financial Statement</h2>
+                        <span class="text-[11px] font-mono font-bold {{ $financialSummary['is_fully_paid'] ? 'text-emerald-400' : 'text-amber-400' }}">
+                            {{ $financialSummary['payment_progress'] }}% Paid
+                        </span>
+                    </div>
+
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                        <div class="h-full rounded-full transition-all duration-500 {{ $financialSummary['is_fully_paid'] ? 'bg-emerald-500' : 'bg-amber-500' }}"
+                            style="width: {{ $financialSummary['payment_progress'] }}%"></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-slate-950/60 p-2 rounded-xl border border-slate-800">
+                            <span class="text-[10px] text-slate-400 block uppercase">Net Fee</span>
+                            <span class="font-mono font-bold text-white">NPR {{ number_format($financialSummary['net_payable'], 0) }}</span>
+                        </div>
+                        <div class="bg-slate-950/60 p-2 rounded-xl border border-slate-800">
+                            <span class="text-[10px] text-slate-400 block uppercase">Balance Due</span>
+                            <span class="font-mono font-bold text-amber-400">NPR {{ number_format($financialSummary['balance_due'], 0) }}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                        <a href="{{ route('candidates.ledger.show', $candidate) }}"
+                            class="w-full flex items-center justify-center py-2 px-3 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition">
+                            Open Ledger ↗
+                        </a>
+                        <a href="{{ route('accounts.payments.create', ['candidate_id' => $candidate->id]) }}"
+                            class="w-full flex items-center justify-center py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 transition">
+                            + Receipt
+                        </a>
+                    </div>
                 </div>
 
                 <!-- Processing Pipeline Status Card -->

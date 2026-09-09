@@ -76,6 +76,7 @@ class DatabaseSeeder extends Seeder
             CandidateSeeder::class,
             CandidateDocumentSeeder::class,
             ProcessingSeeder::class,
+            AccountsSeeder::class,
         ]);
     }
 }

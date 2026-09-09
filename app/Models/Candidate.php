@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 class Candidate extends Model
 {
@@ -99,6 +100,8 @@ class Candidate extends Model
         'pro_id',
         'created_by',
         'notes',
+        'agreed_amount',
+        'discount_amount',
     ];
 
     /**
@@ -112,6 +115,8 @@ class Candidate extends Model
             'date_of_birth' => 'date',
             'passport_issue_date' => 'date',
             'passport_expiry_date' => 'date',
+            'agreed_amount' => 'decimal:2',
+            'discount_amount' => 'decimal:2',
         ];
     }
 
@@ -239,6 +244,172 @@ class Candidate extends Model
     public function passportMovements(): HasMany
     {
         return $this->hasMany(PassportMovement::class)->latest('movement_date');
+    }
+
+    /**
+     * Payments / receipts issued to this candidate.
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(CandidatePayment::class)->latest('receipt_date');
+    }
+
+    /**
+     * Direct expenses logged for this candidate.
+     */
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(Expense::class)->latest('expense_date');
+    }
+
+    /**
+     * PRO / Agent commissions linked to this candidate.
+     */
+    public function proCommissions(): HasMany
+    {
+        return $this->hasMany(ProCommission::class)->latest();
+    }
+
+    /**
+     * Calculate net payable amount after discount.
+     */
+    public function netPayable(): float
+    {
+        return max(0, (float) $this->agreed_amount - (float) $this->discount_amount);
+    }
+
+    /**
+     * Total valid payments received from candidate.
+     */
+    public function totalPaid(): float
+    {
+        return (float) $this->payments()->valid()->sum('amount');
+    }
+
+    /**
+     * Total approved direct expenses incurred for candidate.
+     */
+    public function candidateExpensesTotal(): float
+    {
+        return (float) $this->expenses()->approved()->sum('amount');
+    }
+
+    /**
+     * Net balance due from candidate.
+     */
+    public function balanceDue(): float
+    {
+        return max(0, $this->netPayable() - $this->totalPaid());
+    }
+
+    /**
+     * Candidate Financial Summary details.
+     *
+     * @return array<string, mixed>
+     */
+    public function getFinancialSummary(): array
+    {
+        $agreed = (float) $this->agreed_amount;
+        $discount = (float) $this->discount_amount;
+        $net = $this->netPayable();
+        $paid = $this->totalPaid();
+        $balance = $this->balanceDue();
+        $expenses = $this->candidateExpensesTotal();
+
+        return [
+            'agreed_amount' => $agreed,
+            'discount_amount' => $discount,
+            'net_payable' => $net,
+            'total_paid' => $paid,
+            'balance_due' => $balance,
+            'direct_expenses' => $expenses,
+            'is_fully_paid' => $agreed > 0 && $balance <= 0,
+            'payment_progress' => $net > 0 ? min(100, (int) round(($paid / $net) * 100)) : 0,
+        ];
+    }
+
+    /**
+     * Generate chronological running ledger statement transactions.
+     */
+    public function getLedgerTransactions(): Collection
+    {
+        $events = collect();
+
+        // 1. Initial Agreed Package Fee (Debit)
+        if ((float) $this->agreed_amount > 0) {
+            $events->push([
+                'date' => $this->created_at ? $this->created_at->format('Y-m-d') : now()->format('Y-m-d'),
+                'sort_date' => $this->created_at ? $this->created_at->toIso8601String() : now()->toIso8601String(),
+                'type' => 'agreed_fee',
+                'title' => 'Agreed Service Fee',
+                'reference' => $this->candidate_code,
+                'debit' => (float) $this->agreed_amount,
+                'credit' => 0.0,
+                'status' => 'posted',
+                'notes' => 'Contractual agreed fee package',
+            ]);
+        }
+
+        // 2. Agreed Discount (Credit)
+        if ((float) $this->discount_amount > 0) {
+            $events->push([
+                'date' => $this->created_at ? $this->created_at->format('Y-m-d') : now()->format('Y-m-d'),
+                'sort_date' => $this->created_at ? $this->created_at->toIso8601String() : now()->toIso8601String(),
+                'type' => 'discount',
+                'title' => 'Authorized Discount',
+                'reference' => 'DISC-'.$this->candidate_code,
+                'debit' => 0.0,
+                'credit' => (float) $this->discount_amount,
+                'status' => 'applied',
+                'notes' => 'Special approved concession/discount',
+            ]);
+        }
+
+        // 3. Payments Received
+        foreach ($this->payments as $payment) {
+            $isCancelled = $payment->isCancelled();
+            $events->push([
+                'date' => $payment->receipt_date ? $payment->receipt_date->format('Y-m-d') : $payment->created_at->format('Y-m-d'),
+                'sort_date' => $payment->receipt_date ? $payment->receipt_date->toIso8601String() : $payment->created_at->toIso8601String(),
+                'type' => 'payment',
+                'title' => 'Payment: '.CandidatePayment::PAYMENT_TYPES[$payment->payment_type] ?? 'Payment',
+                'reference' => $payment->payment_number,
+                'debit' => 0.0,
+                'credit' => $isCancelled ? 0.0 : (float) $payment->amount,
+                'status' => $payment->status,
+                'notes' => $isCancelled ? 'CANCELLED: '.$payment->cancellation_reason : ($payment->reference_number ? 'Ref: '.$payment->reference_number.' | ' : '').$payment->remarks,
+            ]);
+        }
+
+        // 4. Candidate-specific Expenses (e.g. Visa fee paid by agency, medical test cost, ticket)
+        foreach ($this->expenses as $expense) {
+            $isApproved = $expense->isApproved();
+            $events->push([
+                'date' => $expense->expense_date ? $expense->expense_date->format('Y-m-d') : $expense->created_at->format('Y-m-d'),
+                'sort_date' => $expense->expense_date ? $expense->expense_date->toIso8601String() : $expense->created_at->toIso8601String(),
+                'type' => 'expense',
+                'title' => 'Expense: '.$expense->title,
+                'reference' => $expense->expense_number,
+                'debit' => 0.0, // Informational direct expense tracked by agency
+                'credit' => 0.0,
+                'status' => $expense->approval_status,
+                'notes' => 'Agency Incurred Expense: NPR '.number_format((float) $expense->amount, 2).($expense->payee_name ? ' to '.$expense->payee_name : ''),
+                'expense_amount' => (float) $expense->amount,
+            ]);
+        }
+
+        // Sort chronologically
+        $sorted = $events->sortBy('sort_date')->values();
+
+        // Calculate running balance
+        $runningBalance = 0.0;
+
+        return $sorted->map(function ($row) use (&$runningBalance) {
+            $runningBalance += ($row['debit'] - $row['credit']);
+            $row['running_balance'] = max(0, $runningBalance);
+
+            return $row;
+        });
     }
 
     /**

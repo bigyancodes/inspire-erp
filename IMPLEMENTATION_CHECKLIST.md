@@ -61,21 +61,21 @@ Use this file as the simple project tracker.
 - [x] Passport movement
 
 ## Phase 09 — Accounts
-- [ ] Candidate payment
-- [ ] Receipt
-- [ ] Expense
-- [ ] Head approval
-- [ ] Candidate ledger
-- [ ] PRO commission
+- [x] Candidate payment
+- [x] Receipt
+- [x] Expense
+- [x] Head approval
+- [x] Candidate ledger
+- [x] PRO commission
 
 ## Phase 10 — Dashboard/Reports
-- [ ] Reception dashboard
-- [ ] PRO dashboard
-- [ ] Documentation dashboard
-- [ ] Account dashboard
-- [ ] Head dashboard
-- [ ] Reports
-- [ ] Excel/PDF exports
+- [x] Reception dashboard
+- [x] PRO dashboard
+- [x] Documentation dashboard
+- [x] Account dashboard
+- [x] Head dashboard
+- [x] Reports
+- [x] Excel/PDF exports
 
 ## Phase 11 — Safety/Backup
 - [ ] Audit logs
