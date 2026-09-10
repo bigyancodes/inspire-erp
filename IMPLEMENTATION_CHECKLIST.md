@@ -78,12 +78,12 @@ Use this file as the simple project tracker.
 - [x] Excel/PDF exports
 
 ## Phase 11 — Safety/Backup
-- [ ] Audit logs
-- [ ] Soft delete
-- [ ] Google Drive document backup
-- [ ] DB backup
-- [ ] Backup dashboard
-- [ ] Restore test
+- [x] Audit logs
+- [x] Soft delete
+- [x] Google Drive document backup
+- [x] DB backup
+- [x] Backup dashboard
+- [x] Restore test
 
 ## Phase 12 — Production
 - [ ] Automated tests

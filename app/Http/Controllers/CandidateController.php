@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Candidate;
 use App\Models\Demand;
 use App\Models\DemandJob;
@@ -116,6 +117,14 @@ class CandidateController extends Controller
 
         $candidate = Candidate::create($validated);
 
+        AuditLog::record(
+            'candidate.created',
+            "Candidate registered: {$candidate->full_name} ({$candidate->candidate_code})",
+            $candidate,
+            null,
+            $candidate->toArray()
+        );
+
         return redirect()->route('candidates.show', $candidate)
             ->with('success', "Candidate {$candidate->full_name} ({$candidate->candidate_code}) registered successfully.");
     }
@@ -193,7 +202,17 @@ class CandidateController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $oldValues = $candidate->only(array_keys($validated));
         $candidate->update($validated);
+        $newValues = $candidate->getChanges();
+
+        AuditLog::record(
+            'candidate.updated',
+            "Candidate profile updated: {$candidate->full_name} ({$candidate->candidate_code})",
+            $candidate,
+            $oldValues,
+            $newValues
+        );
 
         return redirect()->route('candidates.show', $candidate)
             ->with('success', "Candidate {$candidate->full_name} updated successfully.");
@@ -209,6 +228,11 @@ class CandidateController extends Controller
         }
 
         $name = $candidate->full_name;
+        AuditLog::record(
+            'candidate.deleted',
+            "Candidate {$name} ({$candidate->candidate_code}) moved to trash (soft delete)",
+            $candidate
+        );
         $candidate->delete();
 
         return redirect()->route('candidates.index')

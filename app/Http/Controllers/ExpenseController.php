@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Candidate;
 use App\Models\Demand;
 use App\Models\Expense;
@@ -144,6 +145,14 @@ class ExpenseController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
+        AuditLog::record(
+            'expense.logged',
+            'Expense voucher #'.$expense->expense_number.' logged for NPR '.number_format((float) $expense->amount, 2).': '.$expense->title,
+            $expense,
+            null,
+            $expense->toArray()
+        );
+
         return redirect()->route('accounts.expenses.show', $expense)
             ->with('success', 'Expense voucher '.$expense->expense_number.' logged successfully and queued for management approval.');
     }
@@ -178,6 +187,14 @@ class ExpenseController extends Controller
             'rejection_reason' => null,
         ]);
 
+        AuditLog::record(
+            'expense.approved',
+            'Expense voucher #'.$expense->expense_number.' (NPR '.number_format((float) $expense->amount, 2).') approved by '.auth()->user()->name,
+            $expense,
+            ['approval_status' => 'pending'],
+            ['approval_status' => 'approved', 'approved_by' => auth()->id()]
+        );
+
         return back()->with('success', 'Expense voucher '.$expense->expense_number.' approved successfully.');
     }
 
@@ -198,6 +215,14 @@ class ExpenseController extends Controller
             'approved_at' => now(),
             'rejection_reason' => $validated['rejection_reason'],
         ]);
+
+        AuditLog::record(
+            'expense.rejected',
+            'Expense voucher #'.$expense->expense_number.' rejected by '.auth()->user()->name.': '.$validated['rejection_reason'],
+            $expense,
+            ['approval_status' => 'pending'],
+            ['approval_status' => 'rejected', 'rejection_reason' => $validated['rejection_reason']]
+        );
 
         return back()->with('success', 'Expense voucher '.$expense->expense_number.' has been rejected.');
     }

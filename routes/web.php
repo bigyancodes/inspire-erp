@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AccountsController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\CandidateController;
 use App\Http\Controllers\CandidateDocumentController;
 use App\Http\Controllers\CandidateLedgerController;
@@ -21,6 +23,7 @@ use App\Http\Controllers\ProCommissionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\Superuser\UserController;
+use App\Http\Controllers\TrashController;
 use Illuminate\Support\Facades\Route;
 
 // Public / Guest routes
@@ -214,6 +217,25 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/finance', [ReportController::class, 'finance'])->name('reports.finance');
         Route::get('/reports/finance/export-csv', [ReportController::class, 'exportFinanceCsv'])->name('reports.finance.export-csv');
         Route::get('/reports/finance/print', [ReportController::class, 'printFinance'])->name('reports.finance.print');
+    });
+
+    // Phase 11: System Safety, Audit Logs, Trash & Disaster Recovery
+    Route::middleware('role:superuser,head')->prefix('safety')->name('safety.')->group(function () {
+        // Audit Logs
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs');
+
+        // Trash Bin / Soft Delete Management
+        Route::get('/trash', [TrashController::class, 'index'])->name('trash');
+        Route::post('/trash/{type}/{id}/restore', [TrashController::class, 'restore'])->name('trash.restore');
+        Route::delete('/trash/{type}/{id}', [TrashController::class, 'forceDelete'])->name('trash.force-delete');
+
+        // Backups & Disaster Recovery
+        Route::get('/backups', [BackupController::class, 'index'])->name('backups.index');
+        Route::post('/backups/database', [BackupController::class, 'createDatabaseBackup'])->name('backups.database');
+        Route::post('/backups/documents', [BackupController::class, 'createDocumentsBackup'])->name('backups.documents');
+        Route::get('/backups/download/{type}/{filename}', [BackupController::class, 'download'])->name('backups.download');
+        Route::delete('/backups/{type}/{filename}', [BackupController::class, 'destroy'])->name('backups.destroy');
+        Route::post('/backups/test-restore/{filename}', [BackupController::class, 'testRestore'])->name('backups.test-restore');
     });
 
     // Superuser only: Staff User Management & System Settings

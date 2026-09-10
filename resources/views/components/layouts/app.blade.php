@@ -269,6 +269,44 @@
             </div>
             @endif
 
+            <!-- Safety & Compliance Section (Head, Superuser) -->
+            @if(auth()->user()->hasRole(['superuser', 'head']))
+            <div>
+                <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Safety &amp; Compliance</p>
+                <div class="space-y-1">
+                    <a href="{{ route('safety.audit-logs') }}"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('safety.audit-logs*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
+                        <div class="flex items-center">
+                            <svg class="w-4 h-4 mr-3 {{ request()->routeIs('safety.audit-logs*') ? 'text-white' : 'text-indigo-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            <span>Audit Trail</span>
+                        </div>
+                    </a>
+
+                    <a href="{{ route('safety.trash') }}"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('safety.trash*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
+                        <div class="flex items-center">
+                            <svg class="w-4 h-4 mr-3 {{ request()->routeIs('safety.trash*') ? 'text-white' : 'text-rose-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                            <span>Trash Bin</span>
+                        </div>
+                    </a>
+
+                    <a href="{{ route('safety.backups.index') }}"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('safety.backups.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
+                        <div class="flex items-center">
+                            <svg class="w-4 h-4 mr-3 {{ request()->routeIs('safety.backups.*') ? 'text-white' : 'text-emerald-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                            </svg>
+                            <span>Backups &amp; Recovery</span>
+                        </div>
+                    </a>
+                </div>
+            </div>
+            @endif
+
             <!-- Superuser System Section -->
             @if(auth()->user()->isSuperuser())
             <div>

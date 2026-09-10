@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Candidate;
 use App\Models\CandidatePayment;
 use Illuminate\Http\RedirectResponse;
@@ -129,6 +130,14 @@ class CandidatePaymentController extends Controller
             'remarks' => $validated['remarks'] ?? null,
         ]);
 
+        AuditLog::record(
+            'payment.received',
+            'Candidate payment receipt #'.$payment->payment_number.' issued for NPR '.number_format((float) $payment->amount, 2),
+            $payment,
+            null,
+            $payment->toArray()
+        );
+
         return redirect()->route('accounts.payments.receipt', $payment)
             ->with('success', 'Receipt voucher '.$payment->payment_number.' issued successfully.');
     }
@@ -168,6 +177,14 @@ class CandidatePaymentController extends Controller
             'cancelled_by' => auth()->id(),
             'cancelled_at' => now(),
         ]);
+
+        AuditLog::record(
+            'payment.cancelled',
+            'Candidate payment receipt #'.$payment->payment_number.' cancelled: '.$validated['cancellation_reason'],
+            $payment,
+            ['status' => 'valid'],
+            ['status' => 'cancelled', 'reason' => $validated['cancellation_reason']]
+        );
 
         return back()->with('success', 'Receipt voucher '.$payment->payment_number.' has been cancelled.');
     }
