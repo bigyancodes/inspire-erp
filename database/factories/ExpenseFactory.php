@@ -23,6 +23,7 @@ class ExpenseFactory extends Factory
     public function definition(): array
     {
         return [
+            'expense_number' => 'EXP-'.fake()->year().'-'.fake()->unique()->numerify('#####'),
             'expense_category_id' => ExpenseCategory::factory(),
             'candidate_id' => null,
             'demand_id' => null,

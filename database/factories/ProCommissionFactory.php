@@ -22,6 +22,7 @@ class ProCommissionFactory extends Factory
     public function definition(): array
     {
         return [
+            'commission_number' => 'COM-'.fake()->year().'-'.fake()->unique()->numerify('#####'),
             'pro_id' => User::factory(),
             'candidate_id' => Candidate::factory(),
             'amount' => fake()->randomElement([5000, 10000, 15000, 20000]),

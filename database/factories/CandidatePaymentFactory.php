@@ -22,6 +22,7 @@ class CandidatePaymentFactory extends Factory
     public function definition(): array
     {
         return [
+            'payment_number' => 'RCP-'.fake()->year().'-'.fake()->unique()->numerify('#####'),
             'candidate_id' => Candidate::factory(),
             'amount' => fake()->randomElement([10000, 25000, 50000, 75000, 100000]),
             'payment_method' => fake()->randomElement([

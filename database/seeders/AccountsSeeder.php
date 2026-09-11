@@ -26,6 +26,8 @@ class AccountsSeeder extends Seeder
             return;
         }
 
+        $paymentCounter = 1;
+
         // 1. Update existing candidates with agreed amount & discount
         $candidates = Candidate::all();
         foreach ($candidates as $index => $candidate) {
@@ -47,6 +49,7 @@ class AccountsSeeder extends Seeder
             if ($index % 2 === 0) {
                 // Advance payment
                 CandidatePayment::create([
+                    'payment_number' => 'RCP-2026-'.str_pad((string) ($paymentCounter++), 4, '0', STR_PAD_LEFT),
                     'candidate_id' => $candidate->id,
                     'amount' => 25000.00,
                     'payment_method' => CandidatePayment::METHOD_CASH,
@@ -60,6 +63,7 @@ class AccountsSeeder extends Seeder
 
                 // Partial service charge payment
                 CandidatePayment::create([
+                    'payment_number' => 'RCP-2026-'.str_pad((string) ($paymentCounter++), 4, '0', STR_PAD_LEFT),
                     'candidate_id' => $candidate->id,
                     'amount' => 35000.00,
                     'payment_method' => CandidatePayment::METHOD_BANK_TRANSFER,
@@ -73,6 +77,7 @@ class AccountsSeeder extends Seeder
             } elseif ($index % 3 === 0) {
                 // One cancelled payment to test audit trail
                 CandidatePayment::create([
+                    'payment_number' => 'RCP-2026-'.str_pad((string) ($paymentCounter++), 4, '0', STR_PAD_LEFT),
                     'candidate_id' => $candidate->id,
                     'amount' => 15000.00,
                     'payment_method' => CandidatePayment::METHOD_CHEQUE,
@@ -109,10 +114,12 @@ class AccountsSeeder extends Seeder
 
         $sampleCandidate = $candidates->first();
         $sampleDemand = Demand::first();
+        $expenseCounter = 1;
 
         // 3. Seed sample expenses
         // Approved Agency Expense
         Expense::create([
+            'expense_number' => 'EXP-2026-'.str_pad((string) ($expenseCounter++), 4, '0', STR_PAD_LEFT),
             'expense_category_id' => $categoryModels['EXP-RENT']->id,
             'title' => 'Commercial Office Space Monthly Rent (Battisputali Complex)',
             'amount' => 75000.00,
@@ -130,6 +137,7 @@ class AccountsSeeder extends Seeder
         // Approved Candidate Direct Expense
         if ($sampleCandidate) {
             Expense::create([
+                'expense_number' => 'EXP-2026-'.str_pad((string) ($expenseCounter++), 4, '0', STR_PAD_LEFT),
                 'expense_category_id' => $categoryModels['EXP-MED']->id,
                 'candidate_id' => $sampleCandidate->id,
                 'demand_id' => $sampleCandidate->demand_id,
@@ -149,6 +157,7 @@ class AccountsSeeder extends Seeder
 
         // Pending Expense awaiting review
         Expense::create([
+            'expense_number' => 'EXP-2026-'.str_pad((string) ($expenseCounter++), 4, '0', STR_PAD_LEFT),
             'expense_category_id' => $categoryModels['EXP-ADV']->id,
             'demand_id' => $sampleDemand?->id,
             'title' => 'Daily Kantipur Newspaper Demand Notice Publication',
@@ -164,6 +173,7 @@ class AccountsSeeder extends Seeder
 
         // Rejected Expense
         Expense::create([
+            'expense_number' => 'EXP-2026-'.str_pad((string) ($expenseCounter++), 4, '0', STR_PAD_LEFT),
             'expense_category_id' => $categoryModels['EXP-RENT']->id,
             'title' => 'Executive Office Lounge Furniture Refurbishment',
             'amount' => 45000.00,
@@ -183,9 +193,11 @@ class AccountsSeeder extends Seeder
         if ($proUser && $candidates->count() > 1) {
             $cand1 = $candidates[0];
             $cand2 = $candidates[1];
+            $commissionCounter = 1;
 
             // Paid commission
             $paidCommissionExpense = Expense::create([
+                'expense_number' => 'EXP-2026-'.str_pad((string) ($expenseCounter++), 4, '0', STR_PAD_LEFT),
                 'expense_category_id' => $categoryModels['EXP-PRO-COMMISSION']->id,
                 'candidate_id' => $cand1->id,
                 'title' => 'PRO Commission Payout - '.$proUser->name.' ('.$cand1->full_name.')',
@@ -202,6 +214,7 @@ class AccountsSeeder extends Seeder
             ]);
 
             ProCommission::create([
+                'commission_number' => 'COM-2026-'.str_pad((string) ($commissionCounter++), 4, '0', STR_PAD_LEFT),
                 'pro_id' => $proUser->id,
                 'candidate_id' => $cand1->id,
                 'amount' => 12000.00,
@@ -216,6 +229,7 @@ class AccountsSeeder extends Seeder
 
             // Approved (Awaiting payout) commission
             ProCommission::create([
+                'commission_number' => 'COM-2026-'.str_pad((string) ($commissionCounter++), 4, '0', STR_PAD_LEFT),
                 'pro_id' => $proUser->id,
                 'candidate_id' => $cand2->id,
                 'amount' => 10000.00,
@@ -228,6 +242,7 @@ class AccountsSeeder extends Seeder
             // Pending commission
             if ($candidates->count() > 2) {
                 ProCommission::create([
+                    'commission_number' => 'COM-2026-'.str_pad((string) ($commissionCounter++), 4, '0', STR_PAD_LEFT),
                     'pro_id' => $proUser->id,
                     'candidate_id' => $candidates[2]->id,
                     'amount' => 8000.00,
