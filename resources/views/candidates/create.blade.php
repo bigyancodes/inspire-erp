@@ -1,4 +1,7 @@
 <x-layouts.app title="Register Candidate — Overseas Recruitment">
+    {{-- Tesseract.js CDN for client-side passport OCR --}}
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
     <div class="space-y-6 max-w-5xl mx-auto"
         x-data="{
             demands: {{ Js::from($demands) }},
@@ -8,6 +11,14 @@
             duplicateFound: false,
             duplicateData: null,
             checkingPassport: false,
+
+            // Passport scanner state
+            scannerState: 'idle', // idle | scanning | success | error
+            scanProgress: 0,
+            scanMessage: '',
+            passportPreview: null,
+            extractedFields: {},
+            autoFilledFields: [],
 
             get filteredJobs() {
                 if (!this.selectedDemandId) return [];
@@ -38,6 +49,213 @@
                 } finally {
                     this.checkingPassport = false;
                 }
+            },
+
+            handlePassportUpload(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                if (!file.type.startsWith('image/')) {
+                    this.scannerState = 'error';
+                    this.scanMessage = 'Please upload an image file (JPG, PNG) of the passport bio page.';
+                    return;
+                }
+                // Show preview
+                const reader = new FileReader();
+                reader.onload = (e) => { this.passportPreview = e.target.result; };
+                reader.readAsDataURL(file);
+
+                this.runOCR(file);
+            },
+
+            async runOCR(file) {
+                this.scannerState = 'scanning';
+                this.scanProgress = 0;
+                this.scanMessage = 'Initializing passport scanner...';
+                this.autoFilledFields = [];
+
+                try {
+                    const result = await Tesseract.recognize(file, 'eng', {
+                        logger: (m) => {
+                            if (m.status === 'recognizing text') {
+                                this.scanProgress = Math.round(m.progress * 100);
+                                this.scanMessage = `Scanning passport... ${this.scanProgress}%`;
+                            } else if (m.status === 'loading language traineddata') {
+                                this.scanMessage = 'Loading OCR language model...';
+                            }
+                        }
+                    });
+
+                    const text = result.data.text;
+                    const parsed = this.parseMRZ(text);
+
+                    if (parsed) {
+                        this.extractedFields = parsed;
+                        this.applyExtractedFields(parsed);
+                        this.scannerState = 'success';
+                        this.scanMessage = `Extracted ${this.autoFilledFields.length} fields from passport MRZ.`;
+                    } else {
+                        // Fallback: try to extract from full text
+                        const fallback = this.parseFullText(text);
+                        if (fallback && Object.keys(fallback).length > 0) {
+                            this.extractedFields = fallback;
+                            this.applyExtractedFields(fallback);
+                            this.scannerState = 'success';
+                            this.scanMessage = `Extracted ${this.autoFilledFields.length} fields from passport text.`;
+                        } else {
+                            this.scannerState = 'error';
+                            this.scanMessage = 'Could not detect MRZ lines. Please upload a clearer photo of the passport bio page, or enter details manually.';
+                        }
+                    }
+                } catch (err) {
+                    console.error('OCR Error:', err);
+                    this.scannerState = 'error';
+                    this.scanMessage = 'OCR processing failed. Please try a different image or enter details manually.';
+                }
+            },
+
+            parseMRZ(text) {
+                // Find MRZ lines (typically 2 lines of 44 chars for passport TD3 format)
+                const lines = text.split(/\n/).map(l => l.replace(/\s/g, '').toUpperCase());
+                let mrzLines = [];
+
+                for (const line of lines) {
+                    // MRZ lines contain mostly uppercase letters, digits, and < characters
+                    const cleaned = line.replace(/[^A-Z0-9<]/g, '');
+                    if (cleaned.length >= 40 && (cleaned.includes('<') || cleaned.startsWith('P'))) {
+                        mrzLines.push(cleaned);
+                    }
+                }
+
+                if (mrzLines.length < 2) return null;
+
+                // Take the last two valid MRZ lines
+                const line1 = mrzLines[mrzLines.length - 2];
+                const line2 = mrzLines[mrzLines.length - 1];
+
+                const result = {};
+
+                // Line 1: P<ISSUING_STATE<SURNAME<<GIVEN_NAMES<<<...
+                if (line1.startsWith('P')) {
+                    const nameSection = line1.substring(5); // skip P<XXX
+                    const nameParts = nameSection.split('<<');
+                    if (nameParts.length >= 2) {
+                        result.last_name = this.titleCase(nameParts[0].replace(/</g, ' ').trim());
+                        const givenRaw = nameParts[1].replace(/</g, ' ').trim();
+                        const givenParts = givenRaw.split(/\s+/).filter(Boolean);
+                        if (givenParts.length > 0) result.first_name = this.titleCase(givenParts[0]);
+                        if (givenParts.length > 1) result.middle_name = this.titleCase(givenParts.slice(1).join(' '));
+                    }
+                }
+
+                // Line 2: PASSPORT_NO + CHECK + NATIONALITY + DOB + CHECK + GENDER + EXPIRY + CHECK + ...
+                if (line2.length >= 28) {
+                    const passportNo = line2.substring(0, 9).replace(/</g, '').trim();
+                    if (passportNo.length >= 5) result.passport_number = passportNo;
+
+                    const dob = line2.substring(13, 19);
+                    if (/^\d{6}$/.test(dob)) {
+                        let year = parseInt(dob.substring(0, 2));
+                        year = year > 50 ? 1900 + year : 2000 + year;
+                        const month = dob.substring(2, 4);
+                        const day = dob.substring(4, 6);
+                        result.date_of_birth = `${year}-${month}-${day}`;
+                    }
+
+                    const genderChar = line2.charAt(20);
+                    if (genderChar === 'M') result.gender = 'male';
+                    else if (genderChar === 'F') result.gender = 'female';
+
+                    const expiry = line2.substring(21, 27);
+                    if (/^\d{6}$/.test(expiry)) {
+                        let year = parseInt(expiry.substring(0, 2));
+                        year = year > 50 ? 1900 + year : 2000 + year;
+                        const month = expiry.substring(2, 4);
+                        const day = expiry.substring(4, 6);
+                        result.passport_expiry_date = `${year}-${month}-${day}`;
+                    }
+                }
+
+                return Object.keys(result).length >= 2 ? result : null;
+            },
+
+            parseFullText(text) {
+                const result = {};
+                const upper = text.toUpperCase();
+
+                // Try to find passport number patterns (e.g. PA1234567, 12345678)
+                const passportMatch = upper.match(/\b([A-Z]{1,2}\d{6,8})\b/);
+                if (passportMatch) result.passport_number = passportMatch[1];
+
+                // Try to find dates in various formats
+                const dateMatches = text.match(/\b(\d{2}[\/\-\.]\d{2}[\/\-\.]\d{4})\b/g);
+                if (dateMatches && dateMatches.length > 0) {
+                    const parts = dateMatches[0].split(/[\/\-\.]/);
+                    if (parts.length === 3) {
+                        result.date_of_birth = `${parts[2]}-${parts[1]}-${parts[0]}`;
+                    }
+                }
+
+                return Object.keys(result).length > 0 ? result : null;
+            },
+
+            titleCase(str) {
+                return str.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+            },
+
+            applyExtractedFields(fields) {
+                const fieldMap = {
+                    first_name: 'first_name',
+                    middle_name: 'middle_name',
+                    last_name: 'last_name',
+                    passport_number: 'passport_number',
+                    date_of_birth: 'date_of_birth',
+                    gender: 'gender',
+                    passport_expiry_date: 'passport_expiry_date',
+                    passport_issue_date: 'passport_issue_date',
+                };
+
+                this.autoFilledFields = [];
+
+                for (const [key, formName] of Object.entries(fieldMap)) {
+                    if (fields[key]) {
+                        const el = document.querySelector(`[name='${formName}']`);
+                        if (el) {
+                            el.value = fields[key];
+                            el.dispatchEvent(new Event('input', { bubbles: true }));
+
+                            // Visual highlight animation
+                            el.style.transition = 'all 0.3s ease';
+                            el.style.borderColor = '#22c55e';
+                            el.style.boxShadow = '0 0 0 2px rgba(34, 197, 94, 0.2)';
+                            setTimeout(() => {
+                                el.style.borderColor = '';
+                                el.style.boxShadow = '';
+                            }, 3000);
+
+                            this.autoFilledFields.push(key);
+
+                            // Sync Alpine model for passport
+                            if (formName === 'passport_number') {
+                                this.passport = fields[key];
+                                this.$nextTick(() => this.checkPassport());
+                            }
+                            if (formName === 'gender') {
+                                el.value = fields[key];
+                            }
+                        }
+                    }
+                }
+            },
+
+            resetScanner() {
+                this.scannerState = 'idle';
+                this.scanProgress = 0;
+                this.scanMessage = '';
+                this.passportPreview = null;
+                this.extractedFields = {};
+                this.autoFilledFields = [];
+                const fileInput = document.getElementById('passport-scan-input');
+                if (fileInput) fileInput.value = '';
             }
         }">
 
@@ -98,6 +316,105 @@
                                 View Profile ↗
                             </a>
                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Smart Passport Scanner -->
+        <div class="bg-gradient-to-br from-slate-900/80 via-indigo-950/30 to-slate-900/80 border border-indigo-500/30 rounded-2xl p-6 shadow-2xl shadow-indigo-500/5">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-bold text-white">Smart Passport Scanner</h2>
+                        <p class="text-[11px] text-slate-400">Upload passport bio page to auto-fill registration fields via OCR</p>
+                    </div>
+                </div>
+                <template x-if="scannerState !== 'idle'">
+                    <button type="button" @click="resetScanner()" class="text-[11px] text-slate-400 hover:text-white px-3 py-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-700 transition font-semibold">
+                        ✕ Reset
+                    </button>
+                </template>
+            </div>
+
+            <!-- Upload Zone (idle state) -->
+            <div x-show="scannerState === 'idle'" class="relative">
+                <label for="passport-scan-input"
+                    class="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-indigo-500/40 rounded-2xl cursor-pointer bg-slate-950/40 hover:bg-indigo-950/20 hover:border-indigo-400/60 transition-all group">
+                    <div class="flex flex-col items-center justify-center py-4">
+                        <svg class="w-10 h-10 text-indigo-400/60 group-hover:text-indigo-400 transition mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                        <p class="text-xs font-semibold text-indigo-300 group-hover:text-indigo-200">Click to upload passport bio page</p>
+                        <p class="text-[10px] text-slate-500 mt-1">Supports JPG, PNG — MRZ auto-detection</p>
+                    </div>
+                    <input id="passport-scan-input" type="file" accept="image/*" class="hidden" @change="handlePassportUpload($event)" />
+                </label>
+            </div>
+
+            <!-- Scanning Progress -->
+            <div x-show="scannerState === 'scanning'" x-cloak class="space-y-3">
+                <div class="flex items-center space-x-4">
+                    <template x-if="passportPreview">
+                        <img :src="passportPreview" class="w-24 h-16 object-cover rounded-xl border border-slate-700 shadow-lg" alt="Passport Preview">
+                    </template>
+                    <div class="flex-1">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-semibold text-indigo-300" x-text="scanMessage"></span>
+                            <span class="text-xs font-mono text-indigo-400" x-text="scanProgress + '%'"></span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                            <div class="h-full bg-gradient-to-r from-indigo-600 to-violet-500 rounded-full transition-all duration-300 ease-out"
+                                :style="'width: ' + scanProgress + '%'"></div>
+                        </div>
+                        <p class="text-[10px] text-slate-500 mt-1.5">Processing passport image with Tesseract OCR engine...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Success Result -->
+            <div x-show="scannerState === 'success'" x-cloak class="space-y-3">
+                <div class="flex items-start space-x-4">
+                    <template x-if="passportPreview">
+                        <img :src="passportPreview" class="w-28 h-20 object-cover rounded-xl border border-emerald-500/40 shadow-lg shadow-emerald-500/10" alt="Passport">
+                    </template>
+                    <div class="flex-1">
+                        <div class="flex items-center space-x-2 mb-2">
+                            <div class="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center">
+                                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                </svg>
+                            </div>
+                            <span class="text-xs font-bold text-emerald-300" x-text="scanMessage"></span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <template x-for="field in autoFilledFields" :key="field">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold border border-emerald-500/20">
+                                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                                    <span x-text="field.replace(/_/g, ' ')"></span>
+                                </span>
+                            </template>
+                        </div>
+                        <p class="text-[10px] text-slate-400 mt-2">Fields auto-filled with green highlights. Review and correct if needed.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Error State -->
+            <div x-show="scannerState === 'error'" x-cloak>
+                <div class="flex items-start space-x-3 p-3 bg-rose-950/30 border border-rose-800/40 rounded-xl">
+                    <svg class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <div>
+                        <p class="text-xs font-semibold text-rose-300" x-text="scanMessage"></p>
+                        <p class="text-[10px] text-slate-400 mt-1">Tip: Ensure the entire passport bio page (including the bottom two MRZ lines) is visible and well-lit.</p>
                     </div>
                 </div>
             </div>

@@ -73,7 +73,7 @@ Route::middleware('auth')->group(function () {
     // Phase 06: Candidates Management & Registration Core
     Route::get('/candidates/check-passport', [CandidateController::class, 'checkPassport'])->name('candidates.check-passport');
 
-    Route::middleware('role:superuser,head,pro,reception')->group(function () {
+    Route::middleware('role:superuser,head,pro,reception,documentation')->group(function () {
         Route::get('/candidates/create', [CandidateController::class, 'create'])->name('candidates.create');
         Route::post('/candidates', [CandidateController::class, 'store'])->name('candidates.store');
         Route::get('/candidates/{candidate}/edit', [CandidateController::class, 'edit'])->name('candidates.edit');
