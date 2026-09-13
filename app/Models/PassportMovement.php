@@ -82,4 +82,12 @@ class PassportMovement extends Model
     {
         return $this->belongsTo(User::class, 'handled_by');
     }
+
+    /**
+     * Staff member who handled or recorded this movement (alias for handledBy).
+     */
+    public function handledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'handled_by');
+    }
 }

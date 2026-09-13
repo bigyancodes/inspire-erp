@@ -130,4 +130,27 @@ class ProductionReadinessTest extends TestCase
         $restoreStatus = Artisan::call('inspire:test-restore');
         $this->assertSame(0, $restoreStatus);
     }
+
+    /**
+     * Test all 6 roles can successfully access the dashboard without any relation or render exceptions.
+     */
+    public function test_all_six_role_dashboards_render_successfully(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $roles = [
+            User::ROLE_SUPERUSER,
+            User::ROLE_HEAD,
+            User::ROLE_RECEPTION,
+            User::ROLE_PRO,
+            User::ROLE_DOCUMENTATION,
+            User::ROLE_ACCOUNT,
+        ];
+
+        foreach ($roles as $role) {
+            $user = User::where('role', $role)->firstOrFail();
+            $response = $this->actingAs($user)->get('/dashboard');
+            $response->assertOk();
+        }
+    }
 }
