@@ -3,585 +3,7 @@
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
     <div class="space-y-6 max-w-5xl mx-auto"
-        x-data="{
-            demands: {{ Js::from($demands) }},
-            selectedDemandId: '{{ old('demand_id', '') }}',
-            selectedJobId: '{{ old('demand_job_id', '') }}',
-            passport: '{{ old('passport_number', '') }}',
-            duplicateFound: false,
-            duplicateData: null,
-            checkingPassport: false,
-
-            // Scanner & Auto-fill State
-            scannerTab: 'upload', // 'upload' | 'mrz' | 'text'
-            scannerState: 'idle', // 'idle' | 'scanning' | 'success' | 'error'
-            scanProgress: 0,
-            scanMessage: '',
-            passportPreview: null,
-            hasUploadedDocument: false,
-            uploadedFileName: '',
-            extractedFields: {},
-            autoFilledFields: [],
-            ocrRawText: '',
-            showRawText: false,
-
-            // Mode 2: Manual 2-line MRZ
-            mrzLine1: '',
-            mrzLine2: '',
-            mrzPasteBox: '',
-
-            // Mode 3: Raw document text
-            docRawText: '',
-
-            get filteredJobs() {
-                if (!this.selectedDemandId) return [];
-                const dem = this.demands.find(d => d.id == this.selectedDemandId);
-                return dem ? (dem.demand_jobs || []) : [];
-            },
-
-            async checkPassport() {
-                const cleaned = (this.passport || '').trim();
-                if (cleaned.length < 5) {
-                    this.duplicateFound = false;
-                    this.duplicateData = null;
-                    return;
-                }
-                this.checkingPassport = true;
-                try {
-                    const res = await fetch(`{{ route('candidates.check-passport') }}?passport=${encodeURIComponent(cleaned)}`);
-                    const data = await res.json();
-                    if (data.exists) {
-                        this.duplicateFound = true;
-                        this.duplicateData = data.candidate;
-                    } else {
-                        this.duplicateFound = false;
-                        this.duplicateData = null;
-                    }
-                } catch (e) {
-                    console.error('Passport check error', e);
-                } finally {
-                    this.checkingPassport = false;
-                }
-            },
-
-            // --- Image Preprocessing & Multi-pass OCR ---
-            handlePassportUpload(event) {
-                const file = event.target.files[0];
-                if (!file) return;
-                if (!file.type.startsWith('image/')) {
-                    this.scannerState = 'error';
-                    this.scanMessage = 'Please upload an image file (JPG, PNG, WEBP).';
-                    return;
-                }
-
-                // Show preview
-                const reader = new FileReader();
-                reader.onload = (e) => { this.passportPreview = e.target.result; };
-                reader.readAsDataURL(file);
-
-                // Auto-sync file to the form input for saving to Candidate Documents
-                this.syncFileToForm(file);
-
-                this.runOCR(file);
-            },
-
-            syncFileToForm(file) {
-                try {
-                    const hiddenInput = document.getElementById('passport-document-hidden');
-                    if (hiddenInput && window.DataTransfer) {
-                        const dt = new DataTransfer();
-                        dt.items.add(file);
-                        hiddenInput.files = dt.files;
-                        this.hasUploadedDocument = true;
-                        this.uploadedFileName = file.name;
-                    }
-                } catch (e) {
-                    console.warn('Could not sync file to hidden input', e);
-                }
-            },
-
-            clearUploadedDocument() {
-                const hiddenInput = document.getElementById('passport-document-hidden');
-                if (hiddenInput) hiddenInput.value = '';
-                this.hasUploadedDocument = false;
-                this.uploadedFileName = '';
-            },
-
-            preprocessImage(file, cropMRZ = false) {
-                return new Promise((resolve) => {
-                    const img = new Image();
-                    img.onload = () => {
-                        const canvas = document.createElement('canvas');
-                        const ctx = canvas.getContext('2d');
-
-                        let startY = 0;
-                        let height = img.height;
-                        if (cropMRZ) {
-                            startY = Math.floor(img.height * 0.65);
-                            height = img.height - startY;
-                        }
-
-                        const scale = Math.max(1, 1800 / img.width);
-                        canvas.width = Math.floor(img.width * scale);
-                        canvas.height = Math.floor(height * scale);
-
-                        ctx.drawImage(img, 0, startY, img.width, height, 0, 0, canvas.width, canvas.height);
-
-                        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                        const data = imageData.data;
-                        const contrast = 1.6;
-                        const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
-
-                        for (let i = 0; i < data.length; i += 4) {
-                            const gray = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
-                            const enhanced = Math.min(255, Math.max(0, factor * (gray - 128) + 128));
-                            data[i] = enhanced;
-                            data[i+1] = enhanced;
-                            data[i+2] = enhanced;
-                        }
-                        ctx.putImageData(imageData, 0, 0);
-
-                        canvas.toBlob((blob) => resolve(blob), 'image/png');
-                    };
-                    img.src = URL.createObjectURL(file);
-                });
-            },
-
-            async runOCR(file) {
-                this.scannerState = 'scanning';
-                this.scanProgress = 5;
-                this.scanMessage = 'Optimizing passport image contrast...';
-                this.autoFilledFields = [];
-                this.extractedFields = {};
-                this.ocrRawText = '';
-
-                try {
-                    // Pass 1: Scan bottom MRZ zone
-                    this.scanMessage = 'Analyzing Machine Readable Zone (MRZ)...';
-                    const mrzImage = await this.preprocessImage(file, true);
-                    
-                    const mrzResult = await Tesseract.recognize(mrzImage, 'eng', {
-                        logger: (m) => {
-                            if (m.status === 'recognizing text') {
-                                this.scanProgress = 10 + Math.round(m.progress * 45);
-                                this.scanMessage = 'Scanning MRZ lines... ' + this.scanProgress + '%';
-                            }
-                        }
-                    });
-
-                    let mrzText = mrzResult.data.text || '';
-                    this.ocrRawText = '=== MRZ CROP OCR ===\n' + mrzText;
-                    let parsed = this.parseMRZ(mrzText);
-
-                    // Pass 2: If MRZ crop failed, scan full image
-                    if (!parsed || Object.keys(parsed).length < 2) {
-                        this.scanMessage = 'Deep scanning full passport page...';
-                        const fullImage = await this.preprocessImage(file, false);
-                        const fullResult = await Tesseract.recognize(fullImage, 'eng', {
-                            logger: (m) => {
-                                if (m.status === 'recognizing text') {
-                                    this.scanProgress = 55 + Math.round(m.progress * 40);
-                                    this.scanMessage = 'Scanning full document... ' + this.scanProgress + '%';
-                                }
-                            }
-                        });
-
-                        const fullText = fullResult.data.text || '';
-                        this.ocrRawText += '\n\n=== FULL PAGE OCR ===\n' + fullText;
-                        parsed = this.parseMRZ(fullText);
-
-                        // Pass 3: Visual fallback (extract from labelled fields if MRZ is missing/damaged)
-                        if (!parsed || Object.keys(parsed).length < 2) {
-                            const visualFallback = this.parseFullText(fullText);
-                            if (visualFallback && Object.keys(visualFallback).length >= 2) {
-                                parsed = visualFallback;
-                            }
-                        }
-                    }
-
-                    if (parsed && Object.keys(parsed).length >= 2) {
-                        this.extractedFields = parsed;
-                        this.scannerState = 'success';
-                        this.scanProgress = 100;
-                        this.scanMessage = 'Successfully extracted ' + Object.keys(parsed).length + ' fields!';
-                        this.applyExtractedFields(parsed);
-                    } else {
-                        this.scannerState = 'error';
-                        this.scanProgress = 100;
-                        this.scanMessage = 'Could not reliably detect MRZ lines from this image. Please switch to "Type / Paste MRZ" tab for instant 100% accurate results!';
-                    }
-                } catch (err) {
-                    console.error('OCR Processing Error:', err);
-                    this.scannerState = 'error';
-                    this.scanMessage = 'OCR engine encountered an error. Please try another image or switch to "Type / Paste MRZ" tab.';
-                }
-            },
-
-            // --- Character Sanitization & OCR Error Correction ---
-            correctOCRErrors(line) {
-                let fixed = (line || '').replace(/\s+/g, '').toUpperCase();
-                fixed = fixed.replace(/[«»]/g, '<')
-                             .replace(/[(){}\[\]]/g, '<')
-                             .replace(/[/\\|—–_-]/g, '<');
-                fixed = fixed.replace(/[^A-Z0-9<]/g, '');
-                return fixed;
-            },
-
-            sanitizeDigits(str) {
-                if (!str) return '';
-                const map = {
-                    'O': '0', 'o': '0', 'Q': '0', 'D': '0',
-                    'I': '1', 'i': '1', 'L': '1', 'l': '1', '|': '1', '!': '1',
-                    'Z': '2', 'z': '2',
-                    'S': '5', 's': '5',
-                    'G': '6', 'b': '6',
-                    'B': '8',
-                    'g': '9', 'q': '9'
-                };
-                return str.split('').map(c => map[c] || c).join('').replace(/\D/g, '');
-            },
-
-            // --- ICAO 9303 Check Digit Calculator ---
-            calculateCheckDigit(str) {
-                const weights = [7, 3, 1];
-                let sum = 0;
-                for (let i = 0; i < str.length; i++) {
-                    const c = str.charAt(i);
-                    let val = 0;
-                    if (c >= '0' && c <= '9') val = parseInt(c);
-                    else if (c >= 'A' && c <= 'Z') val = c.charCodeAt(0) - 55;
-                    else if (c === '<') val = 0;
-                    sum += val * weights[i % 3];
-                }
-                return sum % 10;
-            },
-
-            // --- Core MRZ Parser ---
-            parseMRZ(rawText) {
-                if (!rawText) return null;
-                const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-                let candidates = [];
-
-                for (const raw of lines) {
-                    const cleaned = this.correctOCRErrors(raw);
-                    if (cleaned.length >= 36 && cleaned.length <= 50) {
-                        const ltCount = (cleaned.match(/</g) || []).length;
-                        if (ltCount >= 2 || cleaned.startsWith('P')) {
-                            candidates.push(cleaned);
-                        }
-                    }
-                }
-
-                if (candidates.length < 2) return null;
-
-                let line1 = null, line2 = null;
-                for (const c of candidates) {
-                    if (!line1 && c.startsWith('P')) {
-                        line1 = c;
-                    } else if (!line2 && !c.startsWith('P')) {
-                        line2 = c;
-                    }
-                }
-
-                if (!line1 || !line2) {
-                    line1 = candidates[candidates.length - 2];
-                    line2 = candidates[candidates.length - 1];
-                }
-
-                if (line2.startsWith('P') && !line1.startsWith('P')) {
-                    [line1, line2] = [line2, line1];
-                }
-
-                return this.parseMRZLines(line1, line2);
-            },
-
-            parseMRZLines(line1, line2) {
-                if (!line1 || !line2) return null;
-                line1 = this.correctOCRErrors(line1);
-                line2 = this.correctOCRErrors(line2);
-
-                const result = {};
-
-                // --- LINE 1: Name Extraction ---
-                if (line1.length >= 10) {
-                    let namePortion = line1;
-                    if (namePortion.startsWith('P<') && namePortion.length > 5) {
-                        namePortion = namePortion.substring(5);
-                    } else if (namePortion.startsWith('P') && namePortion.length > 4) {
-                        namePortion = namePortion.substring(4);
-                    }
-
-                    const parts = namePortion.split(/<<+/);
-                    if (parts.length >= 1) {
-                        const surname = parts[0].replace(/</g, ' ').trim();
-                        if (surname.length > 0) result.last_name = this.titleCase(surname);
-
-                        if (parts.length >= 2) {
-                            const givenRaw = parts[1].replace(/</g, ' ').trim();
-                            const givenParts = givenRaw.split(/\s+/).filter(Boolean);
-                            if (givenParts.length > 0) {
-                                result.first_name = this.titleCase(givenParts[0]);
-                                if (givenParts.length > 1) {
-                                    result.middle_name = this.titleCase(givenParts.slice(1).join(' '));
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // --- LINE 2: Passport Number, DOB, Sex, Expiry ---
-                if (line2.length >= 25) {
-                    let rawPP = line2.substring(0, 9).replace(/</g, '');
-                    if (/^P[A-Z]/i.test(rawPP)) {
-                        const prefix = rawPP.substring(0, 2).toUpperCase();
-                        const digits = this.sanitizeDigits(rawPP.substring(2));
-                        rawPP = prefix + digits;
-                    } else {
-                        rawPP = this.sanitizeDigits(rawPP);
-                    }
-                    if (rawPP.length >= 6) {
-                        result.passport_number = rawPP;
-                    }
-
-                    if (line2.length >= 19) {
-                        const rawDob = this.sanitizeDigits(line2.substring(13, 19));
-                        if (rawDob.length === 6) {
-                            let yy = parseInt(rawDob.substring(0, 2));
-                            const mm = rawDob.substring(2, 4);
-                            const dd = rawDob.substring(4, 6);
-                            const fullYear = yy > 40 ? (1900 + yy) : (2000 + yy);
-                            const mInt = parseInt(mm), dInt = parseInt(dd);
-                            if (mInt >= 1 && mInt <= 12 && dInt >= 1 && dInt <= 31) {
-                                result.date_of_birth = `${fullYear}-${mm}-${dd}`;
-                            }
-                        }
-                    }
-
-                    if (line2.length >= 21) {
-                        const sexChar = line2.charAt(20).toUpperCase();
-                        if (sexChar === 'M' || sexChar === '1' || sexChar === 'L') {
-                            result.gender = 'male';
-                        } else if (sexChar === 'F' || sexChar === 'E' || sexChar === 'P') {
-                            result.gender = 'female';
-                        }
-                    }
-
-                    if (line2.length >= 27) {
-                        const rawExp = this.sanitizeDigits(line2.substring(21, 27));
-                        if (rawExp.length === 6) {
-                            let yy = parseInt(rawExp.substring(0, 2));
-                            const mm = rawExp.substring(2, 4);
-                            const dd = rawExp.substring(4, 6);
-                            const fullYear = 2000 + yy;
-                            const mInt = parseInt(mm), dInt = parseInt(dd);
-                            if (mInt >= 1 && mInt <= 12 && dInt >= 1 && dInt <= 31) {
-                                result.passport_expiry_date = `${fullYear}-${mm}-${dd}`;
-                                const issueYear = fullYear - 10;
-                                const issueDay = String(Math.min(31, dInt + 1)).padStart(2, '0');
-                                result.passport_issue_date = `${issueYear}-${mm}-${issueDay}`;
-                            }
-                        }
-                    }
-                }
-
-                return Object.keys(result).length >= 2 ? result : null;
-            },
-
-            // --- Fallback Visual Text Parser (when MRZ is not readable) ---
-            parseFullText(text) {
-                const result = {};
-                const upper = (text || '').toUpperCase();
-
-                const ppMatch = upper.match(/\b(PA\d{7}|PB\d{7}|PC\d{7}|[A-Z]\d{7,8}|\d{8})\b/);
-                if (ppMatch) result.passport_number = ppMatch[1];
-
-                const snMatch = upper.match(/(?:SURNAME|FAMILY\s*NAME|थर)[:\s]*([A-Z]+)/);
-                if (snMatch) result.last_name = this.titleCase(snMatch[1]);
-
-                const gnMatch = upper.match(/(?:GIVEN\s*NAMES?|FIRST\s*NAME|नाम)[:\s]*([A-Z]+(?:\s+[A-Z]+)*)/);
-                if (gnMatch) {
-                    const parts = gnMatch[1].split(/\s+/);
-                    if (parts.length > 0) result.first_name = this.titleCase(parts[0]);
-                    if (parts.length > 1) result.middle_name = this.titleCase(parts.slice(1).join(' '));
-                }
-
-                if (/\b(MALE|PURUSH)\b/.test(upper)) result.gender = 'male';
-                else if (/\b(FEMALE|MAHILA)\b/.test(upper)) result.gender = 'female';
-
-                const districts = ['KATHMANDU', 'LALITPUR', 'BHAKTAPUR', 'POKHARA', 'KASKI', 'DANG', 'JHAPA', 'MORANG', 'SUNSARI', 'CHITWAN', 'RUPANDEHI', 'KAILALI', 'SURKHET', 'MAKWANPUR', 'BUTWAL', 'NEPAL'];
-                for (const d of districts) {
-                    if (upper.includes(d)) {
-                        result.passport_issue_place = this.titleCase(d);
-                        break;
-                    }
-                }
-
-                return Object.keys(result).length > 0 ? result : null;
-            },
-
-            // --- Mode 2: Manual MRZ 2-Line Parser ---
-            handlePasteBoxInput() {
-                const text = (this.mrzPasteBox || '').trim();
-                const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-                if (lines.length >= 2) {
-                    this.mrzLine1 = lines[0];
-                    this.mrzLine2 = lines[1];
-                    this.parseManualMRZ();
-                }
-            },
-
-            parseManualMRZ() {
-                const l1 = this.correctOCRErrors(this.mrzLine1 || '');
-                const l2 = this.correctOCRErrors(this.mrzLine2 || '');
-
-                if (l1.length < 25 || l2.length < 25) {
-                    this.scannerState = 'error';
-                    this.scanMessage = 'MRZ lines too short. Each line should be around 44 characters.';
-                    return;
-                }
-
-                const parsed = this.parseMRZLines(l1, l2);
-                if (parsed && Object.keys(parsed).length >= 2) {
-                    this.extractedFields = parsed;
-                    this.scannerState = 'success';
-                    this.scanMessage = `Extracted ${Object.keys(parsed).length} candidate fields from MRZ lines!`;
-                    this.applyExtractedFields(parsed);
-                } else {
-                    this.scannerState = 'error';
-                    this.scanMessage = 'Could not parse MRZ. Line 1 should start with P< and Line 2 should have Passport # and DOB.';
-                }
-            },
-
-            // --- Mode 3: Raw Document / Bio-Data Text Parser ---
-            parseDocRawText() {
-                const text = (this.docRawText || '').trim();
-                if (text.length < 10) {
-                    this.scannerState = 'error';
-                    this.scanMessage = 'Please paste more candidate text (e.g. CV, visa copy, or bio-data).';
-                    return;
-                }
-
-                const result = {};
-
-                const phoneMatch = text.match(/(?:\+?977[- ]?)?(98\d{8}|97\d{8})/);
-                if (phoneMatch) result.phone = phoneMatch[0];
-
-                const emailMatch = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-                if (emailMatch) result.email = emailMatch[0];
-
-                const ppMatch = text.toUpperCase().match(/\b(PA\d{7}|PB\d{7}|PC\d{7}|[A-Z]\d{7,8}|\d{8})\b/);
-                if (ppMatch) result.passport_number = ppMatch[1];
-
-                const districts = ['Kathmandu', 'Lalitpur', 'Bhaktapur', 'Jhapa', 'Morang', 'Sunsari', 'Chitwan', 'Kaski', 'Pokhara', 'Dang', 'Rupandehi', 'Kailali', 'Surkhet', 'Makwanpur', 'Dhanusha', 'Parsa'];
-                for (const d of districts) {
-                    if (new RegExp('\\b' + d + '\\b', 'i').test(text)) {
-                        result.district = d;
-                        break;
-                    }
-                }
-
-                if (/\b(male|purush)\b/i.test(text)) result.gender = 'male';
-                else if (/\b(female|mahila)\b/i.test(text)) result.gender = 'female';
-
-                const nameMatch = text.match(/(?:Name|Full Name|Candidate Name)[:\s]*([A-Za-z]+(?:\s+[A-Za-z]+){1,3})/i);
-                if (nameMatch) {
-                    const tokens = nameMatch[1].trim().split(/\s+/);
-                    if (tokens.length >= 2) {
-                        result.first_name = this.titleCase(tokens[0]);
-                        if (tokens.length === 2) {
-                            result.last_name = this.titleCase(tokens[1]);
-                        } else {
-                            result.middle_name = this.titleCase(tokens.slice(1, -1).join(' '));
-                            result.last_name = this.titleCase(tokens[tokens.length - 1]);
-                        }
-                    }
-                }
-
-                if (Object.keys(result).length >= 2) {
-                    this.extractedFields = result;
-                    this.scannerState = 'success';
-                    this.scanMessage = `Extracted ${Object.keys(result).length} fields from document text!`;
-                    this.applyExtractedFields(result);
-                } else {
-                    this.scannerState = 'error';
-                    this.scanMessage = 'Could not extract enough structured data. Please ensure name, passport, or phone are in the text.';
-                }
-            },
-
-            titleCase(str) {
-                if (!str) return '';
-                return str.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
-            },
-
-            // --- Form Field Application & Visual Feedback ---
-            applyExtractedFields(fields = null) {
-                const toApply = fields || this.extractedFields;
-                if (!toApply || Object.keys(toApply).length === 0) return;
-
-                const fieldMap = {
-                    first_name: 'first_name',
-                    middle_name: 'middle_name',
-                    last_name: 'last_name',
-                    passport_number: 'passport_number',
-                    date_of_birth: 'date_of_birth',
-                    gender: 'gender',
-                    passport_expiry_date: 'passport_expiry_date',
-                    passport_issue_date: 'passport_issue_date',
-                    passport_issue_place: 'passport_issue_place',
-                    phone: 'phone',
-                    email: 'email',
-                    district: 'district',
-                };
-
-                this.autoFilledFields = [];
-
-                for (const [key, formName] of Object.entries(fieldMap)) {
-                    if (toApply[key]) {
-                        const el = document.querySelector(`[name='${formName}']`);
-                        if (el) {
-                            el.value = toApply[key];
-                            el.dispatchEvent(new Event('input', { bubbles: true }));
-                            el.dispatchEvent(new Event('change', { bubbles: true }));
-
-                            // Glowing emerald visual animation
-                            el.style.transition = 'all 0.3s ease';
-                            el.style.borderColor = '#10b981';
-                            el.style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.25), 0 0 16px rgba(16, 185, 129, 0.15)';
-                            setTimeout(() => {
-                                el.style.borderColor = '';
-                                el.style.boxShadow = '';
-                            }, 4500);
-
-                            this.autoFilledFields.push(key);
-
-                            // Sync Alpine passport duplicate check
-                            if (formName === 'passport_number') {
-                                this.passport = toApply[key];
-                                this.$nextTick(() => this.checkPassport());
-                            }
-                        }
-                    }
-                }
-            },
-
-            resetScanner() {
-                this.scannerState = 'idle';
-                this.scanProgress = 0;
-                this.scanMessage = '';
-                this.passportPreview = null;
-                this.extractedFields = {};
-                this.autoFilledFields = [];
-                this.ocrRawText = '';
-                this.showRawText = false;
-                this.mrzLine1 = '';
-                this.mrzLine2 = '';
-                this.mrzPasteBox = '';
-                this.docRawText = '';
-                const fileInput = document.getElementById('passport-scan-input');
-                if (fileInput) fileInput.value = '';
-                this.clearUploadedDocument();
-            }
-        }">
+        x-data="candidateRegistration({{ Js::from($demands) }}, '{{ old('demand_id', '') }}', '{{ old('demand_job_id', '') }}', '{{ old('passport_number', '') }}')">
 
         <!-- Header -->
         <div class="flex items-center justify-between">
@@ -1212,4 +634,589 @@
             </div>
         </form>
     </div>
+
+    {{-- Cleanly separated Alpine Component definition inside <script> so < and > never break HTML attributes --}}
+    <script>
+        function registerCandidateRegistrationComponent() {
+            if (typeof Alpine !== 'undefined') {
+                Alpine.data('candidateRegistration', (demandsList, initDemandId, initJobId, initPassport) => ({
+                demands: demandsList || [],
+                selectedDemandId: initDemandId || '',
+                selectedJobId: initJobId || '',
+                passport: initPassport || '',
+                duplicateFound: false,
+                duplicateData: null,
+                checkingPassport: false,
+
+                // Scanner & Auto-fill State
+                scannerTab: 'upload',
+                scannerState: 'idle',
+                scanProgress: 0,
+                scanMessage: '',
+                passportPreview: null,
+                hasUploadedDocument: false,
+                uploadedFileName: '',
+                extractedFields: {},
+                autoFilledFields: [],
+                ocrRawText: '',
+                showRawText: false,
+
+                // Mode 2: Manual 2-line MRZ
+                mrzLine1: '',
+                mrzLine2: '',
+                mrzPasteBox: '',
+
+                // Mode 3: Raw document text
+                docRawText: '',
+
+                get filteredJobs() {
+                    if (!this.selectedDemandId) return [];
+                    const dem = this.demands.find(d => d.id == this.selectedDemandId);
+                    return dem ? (dem.demand_jobs || []) : [];
+                },
+
+                async checkPassport() {
+                    const cleaned = (this.passport || '').trim();
+                    if (cleaned.length < 5) {
+                        this.duplicateFound = false;
+                        this.duplicateData = null;
+                        return;
+                    }
+                    this.checkingPassport = true;
+                    try {
+                        const res = await fetch(`{{ route('candidates.check-passport') }}?passport=${encodeURIComponent(cleaned)}`);
+                        const data = await res.json();
+                        if (data.exists) {
+                            this.duplicateFound = true;
+                            this.duplicateData = data.candidate;
+                        } else {
+                            this.duplicateFound = false;
+                            this.duplicateData = null;
+                        }
+                    } catch (e) {
+                        console.error('Passport check error', e);
+                    } finally {
+                        this.checkingPassport = false;
+                    }
+                },
+
+                // --- Image Preprocessing & Multi-pass OCR ---
+                handlePassportUpload(event) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+                    if (!file.type.startsWith('image/')) {
+                        this.scannerState = 'error';
+                        this.scanMessage = 'Please upload an image file (JPG, PNG, WEBP).';
+                        return;
+                    }
+
+                    const reader = new FileReader();
+                    reader.onload = (e) => { this.passportPreview = e.target.result; };
+                    reader.readAsDataURL(file);
+
+                    this.syncFileToForm(file);
+                    this.runOCR(file);
+                },
+
+                syncFileToForm(file) {
+                    try {
+                        const hiddenInput = document.getElementById('passport-document-hidden');
+                        if (hiddenInput && window.DataTransfer) {
+                            const dt = new DataTransfer();
+                            dt.items.add(file);
+                            hiddenInput.files = dt.files;
+                            this.hasUploadedDocument = true;
+                            this.uploadedFileName = file.name;
+                        }
+                    } catch (e) {
+                        console.warn('Could not sync file to hidden input', e);
+                    }
+                },
+
+                clearUploadedDocument() {
+                    const hiddenInput = document.getElementById('passport-document-hidden');
+                    if (hiddenInput) hiddenInput.value = '';
+                    this.hasUploadedDocument = false;
+                    this.uploadedFileName = '';
+                },
+
+                preprocessImage(file, cropMRZ = false) {
+                    return new Promise((resolve) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            const canvas = document.createElement('canvas');
+                            const ctx = canvas.getContext('2d');
+
+                            let startY = 0;
+                            let height = img.height;
+                            if (cropMRZ) {
+                                startY = Math.floor(img.height * 0.65);
+                                height = img.height - startY;
+                            }
+
+                            const scale = Math.max(1, 1800 / img.width);
+                            canvas.width = Math.floor(img.width * scale);
+                            canvas.height = Math.floor(height * scale);
+
+                            ctx.drawImage(img, 0, startY, img.width, height, 0, 0, canvas.width, canvas.height);
+
+                            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                            const data = imageData.data;
+                            const contrast = 1.6;
+                            const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+
+                            for (let i = 0; i < data.length; i += 4) {
+                                const gray = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+                                const enhanced = Math.min(255, Math.max(0, factor * (gray - 128) + 128));
+                                data[i] = enhanced;
+                                data[i+1] = enhanced;
+                                data[i+2] = enhanced;
+                            }
+                            ctx.putImageData(imageData, 0, 0);
+
+                            canvas.toBlob((blob) => resolve(blob), 'image/png');
+                        };
+                        img.src = URL.createObjectURL(file);
+                    });
+                },
+
+                async runOCR(file) {
+                    this.scannerState = 'scanning';
+                    this.scanProgress = 5;
+                    this.scanMessage = 'Optimizing passport image contrast...';
+                    this.autoFilledFields = [];
+                    this.extractedFields = {};
+                    this.ocrRawText = '';
+
+                    try {
+                        this.scanMessage = 'Analyzing Machine Readable Zone (MRZ)...';
+                        const mrzImage = await this.preprocessImage(file, true);
+                        
+                        const mrzResult = await Tesseract.recognize(mrzImage, 'eng', {
+                            logger: (m) => {
+                                if (m.status === 'recognizing text') {
+                                    this.scanProgress = 10 + Math.round(m.progress * 45);
+                                    this.scanMessage = 'Scanning MRZ lines... ' + this.scanProgress + '%';
+                                }
+                            }
+                        });
+
+                        let mrzText = mrzResult.data.text || '';
+                        this.ocrRawText = '=== MRZ CROP OCR ===\n' + mrzText;
+                        let parsed = this.parseMRZ(mrzText);
+
+                        if (!parsed || Object.keys(parsed).length < 2) {
+                            this.scanMessage = 'Deep scanning full passport page...';
+                            const fullImage = await this.preprocessImage(file, false);
+                            const fullResult = await Tesseract.recognize(fullImage, 'eng', {
+                                logger: (m) => {
+                                    if (m.status === 'recognizing text') {
+                                        this.scanProgress = 55 + Math.round(m.progress * 40);
+                                        this.scanMessage = 'Scanning full document... ' + this.scanProgress + '%';
+                                    }
+                                }
+                            });
+
+                            const fullText = fullResult.data.text || '';
+                            this.ocrRawText += '\n\n=== FULL PAGE OCR ===\n' + fullText;
+                            parsed = this.parseMRZ(fullText);
+
+                            if (!parsed || Object.keys(parsed).length < 2) {
+                                const visualFallback = this.parseFullText(fullText);
+                                if (visualFallback && Object.keys(visualFallback).length >= 2) {
+                                    parsed = visualFallback;
+                                }
+                            }
+                        }
+
+                        if (parsed && Object.keys(parsed).length >= 2) {
+                            this.extractedFields = parsed;
+                            this.scannerState = 'success';
+                            this.scanProgress = 100;
+                            this.scanMessage = 'Successfully extracted ' + Object.keys(parsed).length + ' fields!';
+                            this.applyExtractedFields(parsed);
+                        } else {
+                            this.scannerState = 'error';
+                            this.scanProgress = 100;
+                            this.scanMessage = 'Could not reliably detect MRZ lines from this image. Please switch to the "Type / Paste MRZ" tab for instant 100% accurate results!';
+                        }
+                    } catch (err) {
+                        console.error('OCR Processing Error:', err);
+                        this.scannerState = 'error';
+                        this.scanMessage = 'OCR engine encountered an error. Please try another image or switch to "Type / Paste MRZ" tab.';
+                    }
+                },
+
+                // --- Character Sanitization & OCR Error Correction ---
+                correctOCRErrors(line) {
+                    let fixed = (line || '').replace(/\s+/g, '').toUpperCase();
+                    fixed = fixed.replace(/[«»]/g, '<')
+                                 .replace(/[(){}\[\]]/g, '<')
+                                 .replace(/[/\\|—–_-]/g, '<');
+                    fixed = fixed.replace(/[^A-Z0-9<]/g, '');
+                    return fixed;
+                },
+
+                sanitizeDigits(str) {
+                    if (!str) return '';
+                    const map = {
+                        'O': '0', 'o': '0', 'Q': '0', 'D': '0',
+                        'I': '1', 'i': '1', 'L': '1', 'l': '1', '|': '1', '!': '1',
+                        'Z': '2', 'z': '2',
+                        'S': '5', 's': '5',
+                        'G': '6', 'b': '6',
+                        'B': '8',
+                        'g': '9', 'q': '9'
+                    };
+                    return str.split('').map(function(c) { return map[c] || c; }).join('').replace(/\D/g, '');
+                },
+
+                calculateCheckDigit(str) {
+                    const weights = [7, 3, 1];
+                    let sum = 0;
+                    for (let i = 0; i < str.length; i++) {
+                        const c = str.charAt(i);
+                        let val = 0;
+                        if (c >= '0' && c <= '9') val = parseInt(c);
+                        else if (c >= 'A' && c <= 'Z') val = c.charCodeAt(0) - 55;
+                        else if (c === '<') val = 0;
+                        sum += val * weights[i % 3];
+                    }
+                    return sum % 10;
+                },
+
+                parseMRZ(rawText) {
+                    if (!rawText) return null;
+                    const lines = rawText.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
+                    let candidates = [];
+
+                    for (let i = 0; i < lines.length; i++) {
+                        const cleaned = this.correctOCRErrors(lines[i]);
+                        if (cleaned.length >= 36 && cleaned.length <= 50) {
+                            const ltCount = (cleaned.match(/</g) || []).length;
+                            if (ltCount >= 2 || cleaned.startsWith('P')) {
+                                candidates.push(cleaned);
+                            }
+                        }
+                    }
+
+                    if (candidates.length < 2) return null;
+
+                    let line1 = null, line2 = null;
+                    for (let j = 0; j < candidates.length; j++) {
+                        const c = candidates[j];
+                        if (!line1 && c.startsWith('P')) {
+                            line1 = c;
+                        } else if (!line2 && !c.startsWith('P')) {
+                            line2 = c;
+                        }
+                    }
+
+                    if (!line1 || !line2) {
+                        line1 = candidates[candidates.length - 2];
+                        line2 = candidates[candidates.length - 1];
+                    }
+
+                    if (line2.startsWith('P') && !line1.startsWith('P')) {
+                        const temp = line1;
+                        line1 = line2;
+                        line2 = temp;
+                    }
+
+                    return this.parseMRZLines(line1, line2);
+                },
+
+                parseMRZLines(line1, line2) {
+                    if (!line1 || !line2) return null;
+                    line1 = this.correctOCRErrors(line1);
+                    line2 = this.correctOCRErrors(line2);
+
+                    const result = {};
+
+                    // --- LINE 1: Name Extraction ---
+                    if (line1.length >= 10) {
+                        let namePortion = line1;
+                        if (namePortion.startsWith('P<') && namePortion.length > 5) {
+                            namePortion = namePortion.substring(5);
+                        } else if (namePortion.startsWith('P') && namePortion.length > 4) {
+                            namePortion = namePortion.substring(4);
+                        }
+
+                        const parts = namePortion.split(/<<+/);
+                        if (parts.length >= 1) {
+                            const surname = parts[0].replace(/</g, ' ').trim();
+                            if (surname.length > 0) result.last_name = this.titleCase(surname);
+
+                            if (parts.length >= 2) {
+                                const givenRaw = parts[1].replace(/</g, ' ').trim();
+                                const givenParts = givenRaw.split(/\s+/).filter(Boolean);
+                                if (givenParts.length > 0) {
+                                    result.first_name = this.titleCase(givenParts[0]);
+                                    if (givenParts.length > 1) {
+                                        result.middle_name = this.titleCase(givenParts.slice(1).join(' '));
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // --- LINE 2: Passport Number, DOB, Sex, Expiry ---
+                    if (line2.length >= 25) {
+                        let rawPP = line2.substring(0, 9).replace(/</g, '');
+                        if (/^P[A-Z]/i.test(rawPP)) {
+                            const prefix = rawPP.substring(0, 2).toUpperCase();
+                            const digits = this.sanitizeDigits(rawPP.substring(2));
+                            rawPP = prefix + digits;
+                        } else {
+                            rawPP = this.sanitizeDigits(rawPP);
+                        }
+                        if (rawPP.length >= 6) {
+                            result.passport_number = rawPP;
+                        }
+
+                        if (line2.length >= 19) {
+                            const rawDob = this.sanitizeDigits(line2.substring(13, 19));
+                            if (rawDob.length === 6) {
+                                const yy = parseInt(rawDob.substring(0, 2), 10);
+                                const mm = rawDob.substring(2, 4);
+                                const dd = rawDob.substring(4, 6);
+                                const fullYear = yy > 40 ? (1900 + yy) : (2000 + yy);
+                                const mInt = parseInt(mm, 10), dInt = parseInt(dd, 10);
+                                if (mInt >= 1 && mInt <= 12 && dInt >= 1 && dInt <= 31) {
+                                    result.date_of_birth = `${fullYear}-${mm}-${dd}`;
+                                }
+                            }
+                        }
+
+                        if (line2.length >= 21) {
+                            const sexChar = line2.charAt(20).toUpperCase();
+                            if (sexChar === 'M' || sexChar === '1' || sexChar === 'L') {
+                                result.gender = 'male';
+                            } else if (sexChar === 'F' || sexChar === 'E' || sexChar === 'P') {
+                                result.gender = 'female';
+                            }
+                        }
+
+                        if (line2.length >= 27) {
+                            const rawExp = this.sanitizeDigits(line2.substring(21, 27));
+                            if (rawExp.length === 6) {
+                                const yy = parseInt(rawExp.substring(0, 2), 10);
+                                const mm = rawExp.substring(2, 4);
+                                const dd = rawExp.substring(4, 6);
+                                const fullYear = 2000 + yy;
+                                const mInt = parseInt(mm, 10), dInt = parseInt(dd, 10);
+                                if (mInt >= 1 && mInt <= 12 && dInt >= 1 && dInt <= 31) {
+                                    result.passport_expiry_date = `${fullYear}-${mm}-${dd}`;
+                                    const issueYear = fullYear - 10;
+                                    const issueDay = String(Math.min(31, dInt + 1)).padStart(2, '0');
+                                    result.passport_issue_date = `${issueYear}-${mm}-${issueDay}`;
+                                }
+                            }
+                        }
+                    }
+
+                    return Object.keys(result).length >= 2 ? result : null;
+                },
+
+                parseFullText(text) {
+                    const result = {};
+                    const upper = (text || '').toUpperCase();
+
+                    const ppMatch = upper.match(/\b(PA\d{7}|PB\d{7}|PC\d{7}|[A-Z]\d{7,8}|\d{8})\b/);
+                    if (ppMatch) result.passport_number = ppMatch[1];
+
+                    const snMatch = upper.match(/(?:SURNAME|FAMILY\s*NAME|थर)[:\s]*([A-Z]+)/);
+                    if (snMatch) result.last_name = this.titleCase(snMatch[1]);
+
+                    const gnMatch = upper.match(/(?:GIVEN\s*NAMES?|FIRST\s*NAME|नाम)[:\s]*([A-Z]+(?:\s+[A-Z]+)*)/);
+                    if (gnMatch) {
+                        const parts = gnMatch[1].split(/\s+/);
+                        if (parts.length > 0) result.first_name = this.titleCase(parts[0]);
+                        if (parts.length > 1) result.middle_name = this.titleCase(parts.slice(1).join(' '));
+                    }
+
+                    if (/\b(MALE|PURUSH)\b/.test(upper)) result.gender = 'male';
+                    else if (/\b(FEMALE|MAHILA)\b/.test(upper)) result.gender = 'female';
+
+                    const districts = ['KATHMANDU', 'LALITPUR', 'BHAKTAPUR', 'POKHARA', 'KASKI', 'DANG', 'JHAPA', 'MORANG', 'SUNSARI', 'CHITWAN', 'RUPANDEHI', 'KAILALI', 'SURKHET', 'MAKWANPUR', 'BUTWAL', 'NEPAL'];
+                    for (let i = 0; i < districts.length; i++) {
+                        const d = districts[i];
+                        if (upper.includes(d)) {
+                            result.passport_issue_place = this.titleCase(d);
+                            break;
+                        }
+                    }
+
+                    return Object.keys(result).length > 0 ? result : null;
+                },
+
+                handlePasteBoxInput() {
+                    const text = (this.mrzPasteBox || '').trim();
+                    const lines = text.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
+                    if (lines.length >= 2) {
+                        this.mrzLine1 = lines[0];
+                        this.mrzLine2 = lines[1];
+                        this.parseManualMRZ();
+                    }
+                },
+
+                parseManualMRZ() {
+                    const l1 = this.correctOCRErrors(this.mrzLine1 || '');
+                    const l2 = this.correctOCRErrors(this.mrzLine2 || '');
+
+                    if (l1.length < 25 || l2.length < 25) {
+                        this.scannerState = 'error';
+                        this.scanMessage = 'MRZ lines too short. Each line should be around 44 characters.';
+                        return;
+                    }
+
+                    const parsed = this.parseMRZLines(l1, l2);
+                    if (parsed && Object.keys(parsed).length >= 2) {
+                        this.extractedFields = parsed;
+                        this.scannerState = 'success';
+                        this.scanMessage = `Extracted ${Object.keys(parsed).length} candidate fields from MRZ lines!`;
+                        this.applyExtractedFields(parsed);
+                    } else {
+                        this.scannerState = 'error';
+                        this.scanMessage = 'Could not parse MRZ. Line 1 should start with P< and Line 2 should have Passport # and DOB.';
+                    }
+                },
+
+                parseDocRawText() {
+                    const text = (this.docRawText || '').trim();
+                    if (text.length < 10) {
+                        this.scannerState = 'error';
+                        this.scanMessage = 'Please paste more candidate text (e.g. CV, visa copy, or bio-data).';
+                        return;
+                    }
+
+                    const result = {};
+
+                    const phoneMatch = text.match(/(?:\+?977[- ]?)?(98\d{8}|97\d{8})/);
+                    if (phoneMatch) result.phone = phoneMatch[0];
+
+                    const emailMatch = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+                    if (emailMatch) result.email = emailMatch[0];
+
+                    const ppMatch = text.toUpperCase().match(/\b(PA\d{7}|PB\d{7}|PC\d{7}|[A-Z]\d{7,8}|\d{8})\b/);
+                    if (ppMatch) result.passport_number = ppMatch[1];
+
+                    const districts = ['Kathmandu', 'Lalitpur', 'Bhaktapur', 'Jhapa', 'Morang', 'Sunsari', 'Chitwan', 'Kaski', 'Pokhara', 'Dang', 'Rupandehi', 'Kailali', 'Surkhet', 'Makwanpur', 'Dhanusha', 'Parsa'];
+                    for (let i = 0; i < districts.length; i++) {
+                        const d = districts[i];
+                        if (new RegExp('\\b' + d + '\\b', 'i').test(text)) {
+                            result.district = d;
+                            break;
+                        }
+                    }
+
+                    if (/\b(male|purush)\b/i.test(text)) result.gender = 'male';
+                    else if (/\b(female|mahila)\b/i.test(text)) result.gender = 'female';
+
+                    const nameMatch = text.match(/(?:Name|Full Name|Candidate Name)[:\s]*([A-Za-z]+(?:\s+[A-Za-z]+){1,3})/i);
+                    if (nameMatch) {
+                        const tokens = nameMatch[1].trim().split(/\s+/);
+                        if (tokens.length >= 2) {
+                            result.first_name = this.titleCase(tokens[0]);
+                            if (tokens.length === 2) {
+                                result.last_name = this.titleCase(tokens[1]);
+                            } else {
+                                result.middle_name = this.titleCase(tokens.slice(1, -1).join(' '));
+                                result.last_name = this.titleCase(tokens[tokens.length - 1]);
+                            }
+                        }
+                    }
+
+                    if (Object.keys(result).length >= 2) {
+                        this.extractedFields = result;
+                        this.scannerState = 'success';
+                        this.scanMessage = `Extracted ${Object.keys(result).length} fields from document text!`;
+                        this.applyExtractedFields(result);
+                    } else {
+                        this.scannerState = 'error';
+                        this.scanMessage = 'Could not extract enough structured data. Please ensure name, passport, or phone are in the text.';
+                    }
+                },
+
+                titleCase(str) {
+                    if (!str) return '';
+                    return str.toLowerCase().replace(/\b\w/g, function(c) { return c.toUpperCase(); });
+                },
+
+                applyExtractedFields(fields = null) {
+                    const toApply = fields || this.extractedFields;
+                    if (!toApply || Object.keys(toApply).length === 0) return;
+
+                    const fieldMap = {
+                        first_name: 'first_name',
+                        middle_name: 'middle_name',
+                        last_name: 'last_name',
+                        passport_number: 'passport_number',
+                        date_of_birth: 'date_of_birth',
+                        gender: 'gender',
+                        passport_expiry_date: 'passport_expiry_date',
+                        passport_issue_date: 'passport_issue_date',
+                        passport_issue_place: 'passport_issue_place',
+                        phone: 'phone',
+                        email: 'email',
+                        district: 'district',
+                    };
+
+                    this.autoFilledFields = [];
+
+                    for (const [key, formName] of Object.entries(fieldMap)) {
+                        if (toApply[key]) {
+                            const el = document.querySelector(`[name='${formName}']`);
+                            if (el) {
+                                el.value = toApply[key];
+                                el.dispatchEvent(new Event('input', { bubbles: true }));
+                                el.dispatchEvent(new Event('change', { bubbles: true }));
+
+                                el.style.transition = 'all 0.3s ease';
+                                el.style.borderColor = '#10b981';
+                                el.style.boxShadow = '0 0 0 3px rgba(16, 185, 129, 0.25), 0 0 16px rgba(16, 185, 129, 0.15)';
+                                setTimeout(() => {
+                                    el.style.borderColor = '';
+                                    el.style.boxShadow = '';
+                                }, 4500);
+
+                                this.autoFilledFields.push(key);
+
+                                if (formName === 'passport_number') {
+                                    this.passport = toApply[key];
+                                    this.$nextTick(() => this.checkPassport());
+                                }
+                            }
+                        }
+                    }
+                },
+
+                resetScanner() {
+                    this.scannerState = 'idle';
+                    this.scanProgress = 0;
+                    this.scanMessage = '';
+                    this.passportPreview = null;
+                    this.extractedFields = {};
+                    this.autoFilledFields = [];
+                    this.ocrRawText = '';
+                    this.showRawText = false;
+                    this.mrzLine1 = '';
+                    this.mrzLine2 = '';
+                    this.mrzPasteBox = '';
+                    this.docRawText = '';
+                    const fileInput = document.getElementById('passport-scan-input');
+                    if (fileInput) fileInput.value = '';
+                    this.clearUploadedDocument();
+                }
+            }));
+            }
+        }
+
+        if (window.Alpine) {
+            registerCandidateRegistrationComponent();
+        } else {
+            document.addEventListener('alpine:init', registerCandidateRegistrationComponent);
+            document.addEventListener('DOMContentLoaded', registerCandidateRegistrationComponent);
+        }
+    </script>
 </x-layouts.app>
