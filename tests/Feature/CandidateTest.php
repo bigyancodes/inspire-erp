@@ -7,9 +7,12 @@ use App\Models\Company;
 use App\Models\Country;
 use App\Models\Demand;
 use App\Models\DemandJob;
+use App\Models\DocumentType;
 use App\Models\JobCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CandidateTest extends TestCase
@@ -25,6 +28,8 @@ class CandidateTest extends TestCase
     protected User $proUser;
 
     protected User $docUser;
+
+    protected User $accountant;
 
     protected Demand $demand;
 
@@ -56,6 +61,11 @@ class CandidateTest extends TestCase
 
         $this->docUser = User::factory()->create([
             'role' => User::ROLE_DOCUMENTATION,
+            'status' => 'active',
+        ]);
+
+        $this->accountant = User::factory()->create([
+            'role' => User::ROLE_ACCOUNT,
             'status' => 'active',
         ]);
 
@@ -104,7 +114,7 @@ class CandidateTest extends TestCase
         $response->assertSee('Total Candidates');
     }
 
-    public function test_receptionist_and_pro_can_view_candidate_create_page(): void
+    public function test_receptionist_pro_and_doc_can_view_candidate_create_page(): void
     {
         $response = $this->actingAs($this->receptionist)->get(route('candidates.create'));
         $response->assertOk();
@@ -113,11 +123,14 @@ class CandidateTest extends TestCase
 
         $proResponse = $this->actingAs($this->proUser)->get(route('candidates.create'));
         $proResponse->assertOk();
+
+        $docResponse = $this->actingAs($this->docUser)->get(route('candidates.create'));
+        $docResponse->assertOk();
     }
 
     public function test_unauthorized_roles_cannot_access_candidate_create_page(): void
     {
-        $response = $this->actingAs($this->docUser)->get(route('candidates.create'));
+        $response = $this->actingAs($this->accountant)->get(route('candidates.create'));
         $response->assertForbidden();
     }
 
@@ -349,5 +362,46 @@ class CandidateTest extends TestCase
         $statusResponse->assertOk();
         $statusResponse->assertSee('OtherPerson');
         $statusResponse->assertDontSee('UniqueNameXYZ');
+    }
+
+    public function test_documentation_staff_can_register_candidate_with_auto_attached_passport_document(): void
+    {
+        Storage::fake('local');
+        $passportType = DocumentType::factory()->create([
+            'code' => 'passport',
+            'name' => 'Original Passport',
+            'status' => 'active',
+        ]);
+
+        $file = UploadedFile::fake()->create('passport_scan.jpg', 500, 'image/jpeg');
+
+        $payload = [
+            'first_name' => 'Ramesh',
+            'last_name' => 'Tamang',
+            'gender' => 'male',
+            'date_of_birth' => '1995-03-20',
+            'passport_number' => 'PA9876543',
+            'passport_expiry_date' => '2035-03-19',
+            'phone' => '+977-9841234567',
+            'experience_type' => 'fresher',
+            'medical_status' => 'pending',
+            'status' => 'registered',
+            'passport_document' => $file,
+        ];
+
+        $response = $this->actingAs($this->docUser)->post(route('candidates.store'), $payload);
+
+        $candidate = Candidate::where('passport_number', 'PA9876543')->first();
+        $this->assertNotNull($candidate);
+        $response->assertRedirect(route('candidates.show', $candidate));
+
+        // Verify document was auto-attached
+        $this->assertDatabaseHas('candidate_documents', [
+            'candidate_id' => $candidate->id,
+            'document_type_id' => $passportType->id,
+            'is_current' => true,
+            'verification_status' => 'pending',
+            'uploaded_by' => $this->docUser->id,
+        ]);
     }
 }

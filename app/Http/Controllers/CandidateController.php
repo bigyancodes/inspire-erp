@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Candidate;
+use App\Models\CandidateDocument;
 use App\Models\Demand;
 use App\Models\DemandJob;
+use App\Models\DocumentType;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -111,11 +114,45 @@ class CandidateController extends Controller
             'demand_job_id' => ['nullable', 'exists:demand_jobs,id'],
             'pro_id' => ['nullable', 'exists:users,id'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'passport_document' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
+
+        $passportFile = $request->file('passport_document');
+        unset($validated['passport_document']);
 
         $validated['created_by'] = auth()->id();
 
         $candidate = Candidate::create($validated);
+
+        // Auto-attach passport document if uploaded during registration
+        if ($passportFile) {
+            $passportDocType = DocumentType::where('code', 'passport')->first();
+            if ($passportDocType) {
+                $ext = strtolower($passportFile->getClientOriginalExtension());
+                $origName = $passportFile->getClientOriginalName();
+                $mime = $passportFile->getMimeType() ?: 'application/octet-stream';
+                $size = $passportFile->getSize();
+                $storageFileName = "doc_{$candidate->id}_passport_v1_".time().".{$ext}";
+                $storageDir = "candidate_documents/{$candidate->id}";
+                $storedPath = Storage::disk('local')->putFileAs($storageDir, $passportFile, $storageFileName);
+
+                CandidateDocument::create([
+                    'candidate_id' => $candidate->id,
+                    'document_type_id' => $passportDocType->id,
+                    'file_name' => $storageFileName,
+                    'original_name' => $origName,
+                    'file_path' => $storedPath,
+                    'file_size' => $size,
+                    'mime_type' => $mime,
+                    'version' => 1,
+                    'is_current' => true,
+                    'expiry_date' => $candidate->passport_expiry_date,
+                    'verification_status' => CandidateDocument::STATUS_PENDING,
+                    'uploaded_by' => auth()->id(),
+                    'notes' => 'Auto-attached via Smart Document Scanner during candidate registration.',
+                ]);
+            }
+        }
 
         AuditLog::record(
             'candidate.created',
@@ -333,8 +370,8 @@ class CandidateController extends Controller
      */
     protected function authorizeRegistration(): void
     {
-        if (! auth()->user()->hasRole(['superuser', 'head', 'pro', 'reception'])) {
-            abort(403, 'Unauthorized. Candidate registration requires Reception, PRO, Head, or Superuser role.');
+        if (! auth()->user()->hasRole(['superuser', 'head', 'pro', 'reception', 'documentation'])) {
+            abort(403, 'Unauthorized. Candidate registration requires Reception, PRO, Documentation, Head, or Superuser role.');
         }
     }
 }

@@ -85,7 +85,7 @@
                     Processing Pipeline
                 </a>
 
-                @if(auth()->user()->hasRole(['superuser', 'head', 'pro', 'reception']))
+                @if(auth()->user()->hasRole(['superuser', 'head', 'pro', 'reception', 'documentation']))
                 <a href="{{ route('candidates.edit', $candidate) }}"
                     class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition">
                     <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -503,8 +503,8 @@
                         @endif
                     </div>
 
-                    <!-- Quick Reassign Form (Reception, PRO, Head, Superuser) -->
-                    @if(auth()->user()->hasRole(['superuser', 'head', 'pro', 'reception']))
+                    <!-- Quick Reassign Form (Reception, PRO, Documentation, Head, Superuser) -->
+                    @if(auth()->user()->hasRole(['superuser', 'head', 'pro', 'reception', 'documentation']))
                     <div class="pt-2 border-t border-slate-800/60">
                         <details class="group">
                             <summary class="cursor-pointer text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center justify-between">
@@ -561,7 +561,7 @@
                 </div>
 
                 <!-- Quick Lifecycle Status Update Form -->
-                @if(auth()->user()->hasRole(['superuser', 'head', 'pro', 'reception']))
+                @if(auth()->user()->hasRole(['superuser', 'head', 'pro', 'reception', 'documentation']))
                 <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-xl space-y-3">
                     <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Update Lifecycle Stage</h2>
                     <form method="POST" action="{{ route('candidates.update-status', $candidate) }}" class="space-y-3">
