@@ -292,6 +292,37 @@
             </div>
         </div>
 
+        @if($allCurrentDocuments->isNotEmpty())
+        <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 shadow-xl space-y-4">
+            <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider">All Saved Document Pages ({{ $allCurrentDocuments->count() }})</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs text-slate-300">
+                    <thead class="bg-slate-950/60 text-slate-400 text-[10px] uppercase font-semibold border-b border-slate-800">
+                        <tr>
+                            <th class="py-2.5 px-3">File</th>
+                            <th class="py-2.5 px-3">Filing Slot</th>
+                            <th class="py-2.5 px-3">Status</th>
+                            <th class="py-2.5 px-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/60">
+                        @foreach($allCurrentDocuments as $savedDocument)
+                            <tr class="hover:bg-slate-800/30">
+                                <td class="py-2.5 px-3 font-medium text-white">{{ $savedDocument->original_name }}</td>
+                                <td class="py-2.5 px-3">{{ $savedDocument->documentType?->name ?? 'Other Document' }}</td>
+                                <td class="py-2.5 px-3 capitalize">{{ $savedDocument->verification_status }}</td>
+                                <td class="py-2.5 px-3 text-right space-x-2 whitespace-nowrap">
+                                    <a href="{{ route('candidates.documents.preview', [$candidate, $savedDocument]) }}" target="_blank" class="text-indigo-400 hover:underline">Preview</a>
+                                    <a href="{{ route('candidates.documents.download', [$candidate, $savedDocument]) }}" class="text-slate-400 hover:text-white">Download</a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        @endif
+
         <!-- Historical Superseded Versions Section -->
         @if($previousVersions->isNotEmpty())
         <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 shadow-xl space-y-4">

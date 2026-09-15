@@ -62,13 +62,15 @@ class MasterDataSeeder extends Seeder
         // 3. Document Types
         $documentTypes = [
             ['name' => 'Original Passport', 'code' => 'passport', 'is_required' => true, 'has_expiry' => true, 'max_file_size_mb' => 10, 'allowed_extensions' => 'pdf,jpg,jpeg,png', 'status' => 'active'],
-            ['name' => 'Passport Size Photo (35x45mm)', 'code' => 'photo', 'is_required' => true, 'has_expiry' => false, 'max_file_size_mb' => 5, 'allowed_extensions' => 'jpg,jpeg,png', 'status' => 'active'],
+            ['name' => 'Passport Size Photo (35x45mm)', 'code' => 'photo', 'is_required' => true, 'has_expiry' => false, 'max_file_size_mb' => 5, 'allowed_extensions' => 'pdf,jpg,jpeg,png', 'status' => 'active'],
             ['name' => 'Police Clearance Certificate', 'code' => 'police_report', 'is_required' => true, 'has_expiry' => true, 'max_file_size_mb' => 5, 'allowed_extensions' => 'pdf,jpg,jpeg,png', 'status' => 'active'],
             ['name' => 'GAMCA / Medical Fitness Report', 'code' => 'medical_report', 'is_required' => true, 'has_expiry' => true, 'max_file_size_mb' => 5, 'allowed_extensions' => 'pdf,jpg,jpeg,png', 'status' => 'active'],
             ['name' => 'Driving License', 'code' => 'driving_license', 'is_required' => false, 'has_expiry' => true, 'max_file_size_mb' => 5, 'allowed_extensions' => 'pdf,jpg,jpeg,png', 'status' => 'active'],
             ['name' => 'Professional / Trade Test Certificate', 'code' => 'trade_certificate', 'is_required' => false, 'has_expiry' => false, 'max_file_size_mb' => 5, 'allowed_extensions' => 'pdf,jpg,jpeg,png', 'status' => 'active'],
             ['name' => 'Academic / School Certificate', 'code' => 'academic_certificate', 'is_required' => false, 'has_expiry' => false, 'max_file_size_mb' => 5, 'allowed_extensions' => 'pdf,jpg,jpeg,png', 'status' => 'active'],
             ['name' => 'Experience Certificate', 'code' => 'experience_certificate', 'is_required' => false, 'has_expiry' => false, 'max_file_size_mb' => 5, 'allowed_extensions' => 'pdf,jpg,jpeg,png', 'status' => 'active'],
+            ['name' => 'Other Document', 'code' => 'other', 'is_required' => false, 'has_expiry' => false, 'max_file_size_mb' => 15, 'allowed_extensions' => 'pdf,jpg,jpeg,png,webp', 'status' => 'active'],
+            ['name' => 'Complete Master Dossier', 'code' => 'complete_dossier', 'is_required' => false, 'has_expiry' => false, 'max_file_size_mb' => 15, 'allowed_extensions' => 'pdf', 'status' => 'active'],
         ];
 
         foreach ($documentTypes as $d) {
