@@ -178,6 +178,35 @@ class CandidateTest extends TestCase
         $response->assertRedirect(route('candidates.show', $candidate));
     }
 
+    public function test_receptionist_can_register_candidate_without_phone_number(): void
+    {
+        $payload = [
+            'first_name' => 'Surya',
+            'middle_name' => 'Narayan',
+            'last_name' => 'Mandal',
+            'gender' => 'male',
+            'date_of_birth' => '2000-04-02',
+            'passport_number' => '11020768',
+            'passport_issue_date' => '2018-07-29',
+            'passport_expiry_date' => '2028-07-28',
+            'passport_issue_place' => 'Mofa',
+            'phone' => null,
+            'experience_type' => 'fresher',
+            'medical_status' => 'pending',
+            'status' => 'registered',
+        ];
+
+        $response = $this->actingAs($this->receptionist)->post(route('candidates.store'), $payload);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('candidates', [
+            'first_name' => 'Surya',
+            'last_name' => 'Mandal',
+            'passport_number' => '11020768',
+            'phone' => null,
+        ]);
+    }
+
     public function test_registration_fails_on_duplicate_passport_number(): void
     {
         Candidate::factory()->create([
@@ -403,5 +432,47 @@ class CandidateTest extends TestCase
             'verification_status' => 'pending',
             'uploaded_by' => $this->docUser->id,
         ]);
+    }
+
+    public function test_candidate_create_view_accepts_preselected_demand_and_trade(): void
+    {
+        $response = $this->actingAs($this->receptionist)->get(route('candidates.create', [
+            'demand_id' => $this->demand->id,
+            'demand_job_id' => $this->demandJob->id,
+        ]));
+
+        $response->assertOk();
+        $response->assertViewHas('selectedDemandId', (string) $this->demand->id);
+        $response->assertViewHas('selectedJobId', (string) $this->demandJob->id);
+        $response->assertSee('Direct Employer Enrollment');
+        $response->assertSee('Lot #'.$this->demand->lot_number);
+    }
+
+    public function test_candidate_registered_under_demand_appears_in_company_and_demand_dossiers(): void
+    {
+        $candidate = Candidate::factory()->create([
+            'demand_id' => $this->demand->id,
+            'demand_job_id' => $this->demandJob->id,
+            'first_name' => 'Bikash',
+            'middle_name' => null,
+            'last_name' => 'Thapa',
+            'passport_number' => 'PA7788990',
+            'status' => Candidate::STATUS_REGISTERED,
+        ]);
+
+        // Demand Dossier
+        $demandResponse = $this->actingAs($this->headUser)->get(route('demands.show', $this->demand));
+        $demandResponse->assertOk();
+        $demandResponse->assertSee('Bikash Thapa');
+        $demandResponse->assertSee('PA7788990');
+        $demandResponse->assertSee($this->demandJob->job_title);
+
+        // Company Dossier
+        $companyResponse = $this->actingAs($this->headUser)->get(route('companies.show', $this->demand->company));
+        $companyResponse->assertOk();
+        $companyResponse->assertSee('Bikash Thapa');
+        $companyResponse->assertSee('PA7788990');
+        $companyResponse->assertSee('Lot #'.$this->demand->lot_number);
+        $companyResponse->assertSee('Candidate Roster');
     }
 }

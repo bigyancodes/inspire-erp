@@ -163,8 +163,8 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Primary Phone <span class="text-rose-400">*</span></label>
-                        <input type="text" name="phone" value="{{ old('phone', $candidate->phone) }}" required
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Primary Phone</label>
+                        <input type="text" name="phone" value="{{ old('phone', $candidate->phone) }}"
                             class="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 @error('phone') border-rose-500 @enderror">
                         @error('phone') <p class="text-[10px] text-rose-400 mt-1">{{ $message }}</p> @enderror
                     </div>

@@ -165,7 +165,7 @@
 
                                 <!-- Contact & Location -->
                                 <td class="py-3 px-4">
-                                    <div class="text-slate-200 font-mono">{{ $candidate->phone }}</div>
+                                    <div class="text-slate-200 font-mono">{{ $candidate->phone ?? '—' }}</div>
                                     <div class="text-[11px] text-slate-400 mt-0.5">
                                         {{ $candidate->district ?? 'N/A' }}{{ $candidate->province ? ', ' . $candidate->province : '' }}
                                     </div>

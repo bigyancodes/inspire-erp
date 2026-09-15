@@ -252,7 +252,7 @@
                         </div>
                         <div>
                             <span class="text-slate-400 block text-[11px]">Primary Phone</span>
-                            <span class="text-white font-mono font-semibold">{{ $candidate->phone }}</span>
+                            <span class="text-white font-mono font-semibold">{{ $candidate->phone ?? 'Not provided' }}</span>
                         </div>
                         <div>
                             <span class="text-slate-400 block text-[11px]">Alternate Phone</span>
