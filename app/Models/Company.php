@@ -79,6 +79,14 @@ class Company extends Model
     }
 
     /**
+     * Candidates assigned to demands under this company.
+     */
+    public function candidates(): HasManyThrough
+    {
+        return $this->hasManyThrough(Candidate::class, Demand::class);
+    }
+
+    /**
      * Staff member who registered this company.
      */
     public function creator(): BelongsTo

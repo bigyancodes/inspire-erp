@@ -176,7 +176,9 @@ class DemandController extends Controller
             'country',
             'creator',
             'demandJobs.jobCategory',
-        ]);
+            'demandJobs' => fn ($q) => $q->withCount('candidates'),
+            'candidates' => fn ($q) => $q->with(['demandJob', 'processing', 'pro'])->latest(),
+        ])->loadCount('candidates');
 
         return view('demands.show', compact('demand'));
     }

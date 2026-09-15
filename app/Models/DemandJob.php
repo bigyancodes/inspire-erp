@@ -91,18 +91,18 @@ class DemandJob extends Model
     }
 
     /**
+     * Candidates assigned to this specific trade position.
+     */
+    public function candidates(): HasMany
+    {
+        return $this->hasMany(Candidate::class);
+    }
+
+    /**
      * Scope query to only active demand jobs.
      */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_ACTIVE);
-    }
-
-    /**
-     * Candidates assigned to this specific trade/position.
-     */
-    public function candidates(): HasMany
-    {
-        return $this->hasMany(Candidate::class);
     }
 }

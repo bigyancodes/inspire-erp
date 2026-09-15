@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Candidate;
 use App\Models\Company;
 use App\Models\Country;
 use Illuminate\Http\RedirectResponse;
@@ -96,14 +97,35 @@ class CompanyController extends Controller
             'country',
             'creator',
             'demands' => function ($q) {
-                $q->with(['demandJobs.jobCategory'])->latest();
+                $q->with(['demandJobs.jobCategory', 'demandJobs' => fn ($dj) => $dj->withCount('candidates')])
+                    ->withCount('candidates')
+                    ->latest();
+            },
+            'candidates' => function ($q) {
+                $q->with(['demandJob', 'demand', 'processing', 'pro'])->latest();
             },
         ]);
 
         $activeLotsCount = $company->demands->where('status', 'active')->count();
-        $totalQuota = $company->demands->sum('total_quota');
+        $totalQuota = (int) $company->demands->sum('total_quota');
+        $totalCandidates = $company->candidates->count();
 
-        return view('companies.show', compact('company', 'activeLotsCount', 'totalQuota'));
+        $candidatesStats = [
+            'total' => $totalCandidates,
+            'registered' => $company->candidates->where('status', Candidate::STATUS_REGISTERED)->count(),
+            'in_process' => $company->candidates->whereIn('status', [
+                Candidate::STATUS_SHORTLISTED,
+                Candidate::STATUS_INTERVIEW,
+                Candidate::STATUS_SELECTED,
+            ])->count(),
+            'visa_stage' => $company->candidates->whereIn('status', [
+                Candidate::STATUS_VISA_APPLIED,
+                Candidate::STATUS_VISA_RECEIVED,
+            ])->count(),
+            'deployed' => $company->candidates->where('status', Candidate::STATUS_DEPLOYED)->count(),
+        ];
+
+        return view('companies.show', compact('company', 'activeLotsCount', 'totalQuota', 'totalCandidates', 'candidatesStats'));
     }
 
     /**
