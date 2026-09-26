@@ -19,6 +19,7 @@ use App\Http\Controllers\MasterData\CountryController;
 use App\Http\Controllers\MasterData\DocumentTypeController;
 use App\Http\Controllers\MasterData\ExpenseCategoryController;
 use App\Http\Controllers\MasterData\JobCategoryController;
+use App\Http\Controllers\PassportOcrController;
 use App\Http\Controllers\ProCommissionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
@@ -72,6 +73,8 @@ Route::middleware('auth')->group(function () {
 
     // Phase 06: Candidates Management & Registration Core
     Route::get('/candidates/check-passport', [CandidateController::class, 'checkPassport'])->name('candidates.check-passport');
+    Route::post('/candidates/passport-ocr', [PassportOcrController::class, 'scan'])->name('candidates.passport-ocr');
+    Route::post('/candidates/smart-dossier-scan', [PassportOcrController::class, 'scanDossier'])->name('candidates.smart-dossier-scan');
 
     Route::middleware('role:superuser,head,pro,reception,documentation')->group(function () {
         Route::get('/candidates/create', [CandidateController::class, 'create'])->name('candidates.create');
@@ -102,6 +105,9 @@ Route::middleware('auth')->group(function () {
     // Document Upload (Operational staff: reception, pro, documentation, head, superuser)
     Route::post('/candidates/{candidate}/documents', [CandidateDocumentController::class, 'store'])
         ->name('candidates.documents.store')
+        ->middleware('role:superuser,head,documentation,pro,reception');
+    Route::post('/candidates/{candidate}/documents/batch-upload', [CandidateDocumentController::class, 'batchStore'])
+        ->name('candidates.documents.batch-store')
         ->middleware('role:superuser,head,documentation,pro,reception');
 
     // Document Verification & Rejection (Documentation, Head, Superuser)

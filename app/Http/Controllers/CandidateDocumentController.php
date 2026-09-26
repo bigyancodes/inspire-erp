@@ -28,9 +28,11 @@ class CandidateDocumentController extends Controller
             ->orderBy('name')
             ->get();
 
-        $currentDocuments = $candidate->currentDocuments()
+        $allCurrentDocuments = $candidate->currentDocuments()
             ->with(['documentType', 'uploader', 'verifier'])
-            ->get()
+            ->orderBy('id')
+            ->get();
+        $currentDocuments = $allCurrentDocuments
             ->keyBy('document_type_id');
 
         // Historical / superseded document versions
@@ -46,6 +48,7 @@ class CandidateDocumentController extends Controller
             'compliance',
             'activeTypes',
             'currentDocuments',
+            'allCurrentDocuments',
             'previousVersions'
         ));
     }
@@ -268,5 +271,88 @@ class CandidateDocumentController extends Controller
         if (! auth()->user()->hasRole(['superuser', 'head', 'documentation', 'pro', 'reception', 'account'])) {
             abort(403, 'Unauthorized. Document access requires active staff authentication.');
         }
+    }
+
+    /**
+     * Store a batch of auto-classified documents from Smart Dossier Scanner.
+     */
+    public function batchStore(Request $request, Candidate $candidate): RedirectResponse
+    {
+        $this->authorizeUpload();
+
+        $request->validate([
+            'dossier_documents' => ['required', 'array', 'min:1'],
+            'dossier_documents.*.temp_id' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]+\.(?:pdf|jpe?g|png|webp)$/i'],
+            'dossier_documents.*.session_token' => ['required', 'string', 'regex:/^[A-Za-z0-9-]+$/'],
+            'dossier_documents.*.document_type_id' => ['required', 'exists:document_types,id'],
+        ]);
+
+        $filedCount = 0;
+        $sessionToken = null;
+
+        foreach ($request->input('dossier_documents') as $docIndex => $docData) {
+            $tempId = $docData['temp_id'];
+            $sessionToken = $docData['session_token'];
+            $docTypeId = $docData['document_type_id'];
+            $origName = $docData['original_name'] ?? 'document.pdf';
+            $expiryDate = ! empty($docData['expiry_date']) ? $docData['expiry_date'] : null;
+
+            $tempRelativePath = "temp_dossiers/{$sessionToken}/{$tempId}";
+            if (! Storage::disk('local')->exists($tempRelativePath)) {
+                continue;
+            }
+
+            $docType = DocumentType::findOrFail($docTypeId);
+
+            // Version handling if document of this type already exists
+            $existingDoc = CandidateDocument::where('candidate_id', $candidate->id)
+                ->where('document_type_id', $docType->id)
+                ->where('is_current', true)
+                ->first();
+
+            $version = $existingDoc ? ((int) $existingDoc->version + 1) : 1;
+
+            $ext = strtolower(pathinfo($tempId, PATHINFO_EXTENSION) ?: 'pdf');
+            $safeTypeSlug = Str::slug($docType->code ?: $docType->name);
+            $storageFileName = "doc_{$candidate->id}_{$safeTypeSlug}_v{$version}_".time()."_{$docIndex}.{$ext}";
+            $targetDir = "candidate_documents/{$candidate->id}";
+            $targetPath = "{$targetDir}/{$storageFileName}";
+
+            Storage::disk('local')->makeDirectory($targetDir);
+            if (! Storage::disk('local')->copy($tempRelativePath, $targetPath)) {
+                continue;
+            }
+
+            if ($existingDoc) {
+                $existingDoc->update(['is_current' => false]);
+            }
+
+            $fileSize = Storage::disk('local')->size($targetPath);
+            $mimeType = Storage::disk('local')->mimeType($targetPath) ?: 'application/octet-stream';
+
+            CandidateDocument::create([
+                'candidate_id' => $candidate->id,
+                'document_type_id' => $docType->id,
+                'file_name' => $storageFileName,
+                'original_name' => $origName,
+                'file_path' => $targetPath,
+                'file_size' => $fileSize,
+                'mime_type' => $mimeType,
+                'version' => $version,
+                'is_current' => true,
+                'expiry_date' => $expiryDate,
+                'verification_status' => CandidateDocument::STATUS_PENDING,
+                'uploaded_by' => auth()->id(),
+                'notes' => 'Batch uploaded & auto-classified via AI Smart Dossier.',
+            ]);
+
+            $filedCount++;
+        }
+
+        if (! empty($sessionToken)) {
+            Storage::disk('local')->deleteDirectory("temp_dossiers/{$sessionToken}");
+        }
+
+        return back()->with('success', "{$filedCount} documents were automatically classified and filed into {$candidate->full_name}'s vault.");
     }
 }
