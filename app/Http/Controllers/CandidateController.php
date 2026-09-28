@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -62,18 +63,36 @@ class CandidateController extends Controller
     /**
      * Show registration form for a new candidate.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
         $this->authorizeRegistration();
 
-        $demands = Demand::with(['company', 'demandJobs' => fn ($q) => $q->where('status', 'active')])
+        $selectedDemandId = $request->query('demand_id');
+        $selectedJobId = $request->query('demand_job_id');
+
+        if (! $selectedDemandId && $request->filled('company_id')) {
+            $companyDemand = Demand::where('company_id', $request->query('company_id'))
+                ->where('status', Demand::STATUS_ACTIVE)
+                ->first();
+            if ($companyDemand) {
+                $selectedDemandId = $companyDemand->id;
+            }
+        }
+
+        $demands = Demand::with([
+            'company',
+            'country',
+            'demandJobs' => fn ($q) => $q->where('status', 'active')->withCount('candidates'),
+        ])
+            ->withCount('candidates')
             ->where('status', Demand::STATUS_ACTIVE)
             ->orderBy('lot_number')
             ->get();
 
         $pros = User::where('role', User::ROLE_PRO)->where('status', 'active')->orderBy('name')->get();
+        $documentTypes = DocumentType::where('status', 'active')->orderBy('is_required', 'desc')->orderBy('name')->get();
 
-        return view('candidates.create', compact('demands', 'pros'));
+        return view('candidates.create', compact('demands', 'pros', 'selectedDemandId', 'selectedJobId', 'documentTypes'));
     }
 
     /**
@@ -100,7 +119,7 @@ class CandidateController extends Controller
             'passport_issue_date' => ['nullable', 'date'],
             'passport_expiry_date' => ['nullable', 'date', 'after_or_equal:passport_issue_date'],
             'passport_issue_place' => ['nullable', 'string', 'max:100'],
-            'phone' => ['required', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'max:30'],
             'alt_phone' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:150'],
             'district' => ['nullable', 'string', 'max:100'],
@@ -124,8 +143,92 @@ class CandidateController extends Controller
 
         $candidate = Candidate::create($validated);
 
-        // Auto-attach passport document if uploaded during registration
-        if ($passportFile) {
+        $autoFiledCount = 0;
+
+        // Auto-file classified dossier documents (from multi-document/PDF scanner)
+        $dossierDocs = $request->input('dossier_documents');
+        if (empty($dossierDocs) && $request->filled('dossier_documents_json')) {
+            $decoded = json_decode($request->input('dossier_documents_json'), true);
+            if (is_array($decoded)) {
+                $dossierDocs = $decoded;
+            }
+        }
+
+        if (! empty($dossierDocs) && is_array($dossierDocs)) {
+            $cleanupToken = $request->input('dossier_session_token');
+
+            foreach ($dossierDocs as $docIndex => $docData) {
+                $tempId = $docData['temp_id'] ?? null;
+                $sessionToken = $docData['session_token'] ?? $cleanupToken;
+                $docTypeId = $docData['document_type_id'] ?? null;
+                $origName = $docData['original_name'] ?? 'document.pdf';
+                $expiryDate = ! empty($docData['expiry_date']) ? $docData['expiry_date'] : null;
+
+                if (! is_string($tempId) || ! is_string($sessionToken) || ! $docTypeId
+                    || ! preg_match('/^[A-Za-z0-9_-]+\.(?:pdf|jpe?g|png|webp)$/i', $tempId)
+                    || ! preg_match('/^[A-Za-z0-9-]+$/', $sessionToken)) {
+                    continue;
+                }
+
+                $cleanupToken = $sessionToken;
+
+                $tempRelativePath = "temp_dossiers/{$sessionToken}/{$tempId}";
+                if (! Storage::disk('local')->exists($tempRelativePath)) {
+                    continue;
+                }
+
+                $docType = DocumentType::find($docTypeId);
+                if (! $docType) {
+                    continue;
+                }
+                $ext = strtolower(pathinfo($tempId, PATHINFO_EXTENSION) ?: (pathinfo($origName, PATHINFO_EXTENSION) ?: 'pdf'));
+                $safeTypeSlug = Str::slug($docType?->code ?: ($docType?->name ?: 'document'));
+                $storageFileName = "doc_{$candidate->id}_{$safeTypeSlug}_v1_".time()."_{$docIndex}.{$ext}";
+                $targetDir = "candidate_documents/{$candidate->id}";
+                $targetPath = "{$targetDir}/{$storageFileName}";
+
+                // Ensure candidate directory exists
+                Storage::disk('local')->makeDirectory($targetDir);
+
+                // Copy file from temp to permanent candidate storage
+                if (! Storage::disk('local')->copy($tempRelativePath, $targetPath)) {
+                    continue;
+                }
+
+                $fileSize = Storage::disk('local')->size($targetPath);
+                $mimeType = Storage::disk('local')->mimeType($targetPath) ?: 'application/octet-stream';
+
+                if ($docType?->code === 'passport' && empty($expiryDate)) {
+                    $expiryDate = $candidate->passport_expiry_date;
+                }
+
+                CandidateDocument::create([
+                    'candidate_id' => $candidate->id,
+                    'document_type_id' => $docType->id,
+                    'file_name' => $storageFileName,
+                    'original_name' => $origName,
+                    'file_path' => $targetPath,
+                    'file_size' => $fileSize,
+                    'mime_type' => $mimeType,
+                    'version' => 1,
+                    'is_current' => true,
+                    'expiry_date' => $expiryDate,
+                    'verification_status' => CandidateDocument::STATUS_PENDING,
+                    'uploaded_by' => auth()->id(),
+                    'notes' => 'Auto-classified & filed via AI Smart Dossier Scanner during registration.',
+                ]);
+
+                $autoFiledCount++;
+            }
+
+            // Cleanup temp directory
+            if (is_string($cleanupToken) && preg_match('/^[A-Za-z0-9-]+$/', $cleanupToken)) {
+                Storage::disk('local')->deleteDirectory("temp_dossiers/{$cleanupToken}");
+            }
+        }
+
+        // Auto-attach single passport document if manually uploaded via legacy file input
+        if ($passportFile && $autoFiledCount === 0) {
             $passportDocType = DocumentType::where('code', 'passport')->first();
             if ($passportDocType) {
                 $ext = strtolower($passportFile->getClientOriginalExtension());
@@ -162,8 +265,11 @@ class CandidateController extends Controller
             $candidate->toArray()
         );
 
-        return redirect()->route('candidates.show', $candidate)
-            ->with('success', "Candidate {$candidate->full_name} ({$candidate->candidate_code}) registered successfully.");
+        $successMsg = $autoFiledCount > 0
+            ? "Candidate {$candidate->full_name} ({$candidate->candidate_code}) registered successfully! {$autoFiledCount} documents were automatically classified and filed into their dossier."
+            : "Candidate {$candidate->full_name} ({$candidate->candidate_code}) registered successfully.";
+
+        return redirect()->route('candidates.show', $candidate)->with('success', $successMsg);
     }
 
     /**
@@ -223,7 +329,7 @@ class CandidateController extends Controller
             'passport_issue_date' => ['nullable', 'date'],
             'passport_expiry_date' => ['nullable', 'date', 'after_or_equal:passport_issue_date'],
             'passport_issue_place' => ['nullable', 'string', 'max:100'],
-            'phone' => ['required', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'max:30'],
             'alt_phone' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:150'],
             'district' => ['nullable', 'string', 'max:100'],

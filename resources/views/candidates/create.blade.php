@@ -1,9 +1,6 @@
 <x-layouts.app title="Register Candidate — Overseas Recruitment">
-    {{-- Tesseract.js CDN for client-side passport OCR --}}
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-
     <div class="space-y-6 max-w-5xl mx-auto"
-        x-data="candidateRegistration({{ Js::from($demands) }}, '{{ old('demand_id', '') }}', '{{ old('demand_job_id', '') }}', '{{ old('passport_number', '') }}')">
+        x-data="candidateRegistration({{ Js::from($demands) }}, '{{ old('demand_id', $selectedDemandId ?? '') }}', '{{ old('demand_job_id', $selectedJobId ?? '') }}', '{{ old('passport_number', '') }}', {{ Js::from($documentTypes ?? []) }})">
 
         <!-- Header -->
         <div class="flex items-center justify-between">
@@ -15,9 +12,31 @@
                     Back to Candidates
                 </a>
                 <h1 class="text-xl font-bold text-white tracking-tight">Register New Candidate</h1>
-                <p class="text-xs text-slate-400 mt-0.5">Enter candidate credentials, verify passport uniqueness, and assign to demand lots.</p>
+                <p class="text-xs text-slate-400 mt-0.5">Select recruitment lot, enter candidate credentials, verify passport uniqueness, and enroll.</p>
             </div>
         </div>
+
+        @if(!empty($selectedDemandId))
+            @php
+                $preselectedDemand = $demands->firstWhere('id', (int) $selectedDemandId);
+            @endphp
+            @if($preselectedDemand)
+                <div class="bg-indigo-950/40 border border-indigo-500/40 rounded-2xl p-4 text-xs text-indigo-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-lg shadow-indigo-500/10">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0 text-base">
+                            🏛️
+                        </div>
+                        <div>
+                            <span class="font-bold text-white">Direct Employer Enrollment:</span>
+                            <span class="text-slate-300"> Registering candidate directly for <strong>{{ $preselectedDemand->company?->name }}</strong> (Lot #{{ $preselectedDemand->lot_number }} — {{ $preselectedDemand->country?->name }})</span>
+                        </div>
+                    </div>
+                    <a href="{{ route('companies.show', $preselectedDemand->company_id) }}" class="text-[11px] font-semibold text-indigo-300 hover:text-white underline shrink-0">
+                        View Employer Dossier ↗
+                    </a>
+                </div>
+            @endif
+        @endif
 
         <!-- Global Errors -->
         @if ($errors->any())
@@ -81,7 +100,7 @@
                     <div>
                         <div class="flex items-center space-x-2">
                             <h2 class="text-sm font-bold text-white">Smart Document Auto-Fill</h2>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">AI OCR + MRZ</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">AI Vision OCR</span>
                         </div>
                         <p class="text-[11px] text-slate-400 mt-0.5">Upload passport photo, paste 2-line MRZ, or paste CV text to auto-fill registration fields.</p>
                     </div>
@@ -94,9 +113,9 @@
                             :class="scannerTab === 'upload' ? 'bg-indigo-600 text-white shadow font-semibold' : 'text-slate-400 hover:text-white'"
                             class="px-3 py-1.5 rounded-lg transition text-xs flex items-center space-x-1.5">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                             </svg>
-                            <span>Passport Scan</span>
+                            <span>Smart Dossier (PDF &amp; Docs)</span>
                         </button>
 
                         <button type="button" @click="scannerTab = 'mrz'"
@@ -121,49 +140,120 @@
                     <template x-if="scannerState !== 'idle'">
                         <button type="button" @click="resetScanner()"
                             class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 transition font-semibold border border-slate-700">
-                            ✕ Clear
+                            ✕ Clear All
                         </button>
                     </template>
                 </div>
             </div>
 
-            <!-- Tab 1: Upload / Drag & Drop Image -->
-            <div x-show="scannerTab === 'upload'">
+            <!-- Tab 1: Smart Multi-Document & PDF Dossier Scanner -->
+            <div x-show="scannerTab === 'upload'" class="space-y-4">
                 <!-- Upload Dropzone (when idle or error) -->
-                <div x-show="scannerState === 'idle' || scannerState === 'error'" class="relative">
-                    <label for="passport-scan-input"
-                        class="flex flex-col items-center justify-center w-full min-h-[140px] border-2 border-dashed border-indigo-500/40 rounded-2xl cursor-pointer bg-slate-950/40 hover:bg-indigo-950/20 hover:border-indigo-400/70 transition-all group p-4">
+                <div x-show="scannerState === 'idle' || scannerState === 'error'" class="relative"
+                    @dragover.prevent="dragOver = true"
+                    @dragleave.prevent="dragOver = false"
+                    @drop.prevent="dragOver = false; handleDossierDrop($event)">
+                    <label for="dossier-scan-input"
+                        :class="dragOver ? 'border-indigo-400 bg-indigo-950/40 ring-4 ring-indigo-500/20' : 'border-indigo-500/40 bg-slate-950/40 hover:bg-indigo-950/20 hover:border-indigo-400/70'"
+                        class="flex flex-col items-center justify-center w-full min-h-[160px] border-2 border-dashed rounded-2xl cursor-pointer transition-all group p-5">
                         <div class="flex flex-col items-center justify-center text-center">
-                            <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 group-hover:bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center mb-2.5 transition">
-                                <svg class="w-6 h-6 text-indigo-400 group-hover:text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 group-hover:bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center mb-3 transition">
+                                <svg class="w-7 h-7 text-indigo-400 group-hover:text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                                 </svg>
                             </div>
-                            <p class="text-xs font-bold text-indigo-200 group-hover:text-white">Click or drag &amp; drop passport bio-page photo</p>
-                            <p class="text-[11px] text-slate-400 mt-0.5">Supports JPG, PNG, WEBP — automatically detects MRZ &amp; bio fields</p>
-                            <span class="mt-2 text-[10px] text-emerald-400/90 font-medium">📎 Also automatically attaches copy to Candidate Documents</span>
+                            <p class="text-sm font-bold text-indigo-200 group-hover:text-white">
+                                Drop Whole Candidate Documents or Click to Browse
+                            </p>
+                            <p class="text-xs text-slate-300 mt-1 max-w-lg leading-relaxed">
+                                Upload <strong>Multi-Page PDFs</strong> or <strong>Multiple Files</strong> at once (Passports, Medical Reports, Police Clearances, Photos, Trade Certificates)
+                            </p>
+                            <div class="flex flex-wrap items-center justify-center gap-2 mt-3">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-900/60 text-indigo-300 border border-indigo-700/50">📄 Multi-Page PDF Splitting</span>
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-violet-900/60 text-violet-300 border border-violet-700/50">🤖 Gemini 2.5 Flash Auto-Classification</span>
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-900/60 text-emerald-300 border border-emerald-700/50">⚡ Auto-Files Into Dossier</span>
+                            </div>
                         </div>
-                        <input id="passport-scan-input" type="file" accept="image/*" class="hidden" @change="handlePassportUpload($event)" />
+                        <input id="dossier-scan-input" type="file" multiple accept=".pdf,image/jpeg,image/png,image/webp" class="hidden" @change="handleDossierUpload($event)" />
                     </label>
                 </div>
 
                 <!-- Scanning Progress -->
-                <div x-show="scannerState === 'scanning'" x-cloak class="space-y-3 p-4 bg-slate-950/50 rounded-2xl border border-indigo-500/30">
+                <div x-show="scannerState === 'scanning'" x-cloak class="space-y-3 p-5 bg-slate-950/60 rounded-2xl border border-indigo-500/40 shadow-xl">
                     <div class="flex items-center space-x-4">
-                        <template x-if="passportPreview">
-                            <img :src="passportPreview" class="w-24 h-16 object-cover rounded-xl border border-slate-700 shadow-lg shrink-0" alt="Passport Preview">
-                        </template>
+                        <div class="w-12 h-12 rounded-xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center shrink-0">
+                            <svg class="w-6 h-6 text-indigo-400 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                            </svg>
+                        </div>
                         <div class="flex-1">
                             <div class="flex items-center justify-between mb-1.5">
-                                <span class="text-xs font-semibold text-indigo-300" x-text="scanMessage"></span>
-                                <span class="text-xs font-mono text-indigo-400" x-text="scanProgress + '%'"></span>
+                                <span class="text-xs font-bold text-indigo-200" x-text="scanMessage"></span>
+                                <span class="text-xs font-mono font-bold text-indigo-400" x-text="scanProgress + '%'"></span>
                             </div>
                             <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
                                 <div class="h-full bg-gradient-to-r from-indigo-600 via-violet-500 to-emerald-400 rounded-full transition-all duration-300 ease-out"
                                     :style="'width: ' + scanProgress + '%'"></div>
                             </div>
-                            <p class="text-[10px] text-slate-500 mt-1.5">Running client-side OCR contrast normalization &amp; MRZ character verification...</p>
+                            <p class="text-[10px] text-slate-400 mt-1.5">Gemini AI is reading documents, classifying types &amp; extracting candidate data...</p>
                         </div>
+                    </div>
+                </div>
+
+                <!-- AI Classified Dossier Cards Panel -->
+                <div x-show="dossierDocs.length > 0" x-cloak class="mt-4 space-y-3 bg-slate-950/70 p-4 rounded-2xl border border-indigo-500/40 shadow-xl">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-800/80 pb-3">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center text-xs font-bold">✓</span>
+                            <h3 class="text-xs font-bold text-white uppercase tracking-wider">
+                                AI Classified Documents (<span x-text="dossierDocs.length"></span> Files Ready to File)
+                            </h3>
+                        </div>
+                        <span class="text-[11px] text-indigo-300">Will automatically file into Candidate Dossier upon Save</span>
+                    </div>
+
+                    <div x-show="dossierDocs.some(doc => doc.needs_review)" x-cloak class="rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
+                        AI could not classify every page. Check each Filing Slot below before saving the candidate.
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                        <template x-for="(doc, idx) in dossierDocs" :key="doc.id || ('dossier_card_' + idx + '_' + (doc.document_type_id || idx))">
+                            <div class="p-3 bg-slate-900/90 rounded-xl border border-slate-800 flex flex-col justify-between space-y-2.5 hover:border-slate-700 transition">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="flex items-start space-x-2.5 min-w-0">
+                                        <div class="w-8 h-8 rounded-lg bg-indigo-950/80 border border-indigo-500/30 flex items-center justify-center text-base shrink-0"
+                                            x-text="doc.badge_icon || '📄'"></div>
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-bold text-white truncate" x-text="doc.original_name"></p>
+                                            <p class="text-[10px] text-slate-400" x-text="(doc.is_pdf ? 'PDF Document' : 'Image Scan') + ' • ' + doc.file_size_formatted"></p>
+                                        </div>
+                                    </div>
+                                    <button type="button" @click="removeDossierDoc(idx)" class="text-slate-500 hover:text-rose-400 p-1 text-xs transition" title="Remove Document">
+                                        ✕
+                                    </button>
+                                </div>
+
+                                <template x-if="doc.summary">
+                                    <div class="text-[11px] px-2 py-1 rounded bg-slate-950 border border-indigo-500/20 text-indigo-300 font-mono truncate" x-text="doc.summary"></div>
+                                </template>
+
+                                <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800/60">
+                                    <div>
+                                        <label class="block text-[10px] font-semibold text-slate-400 mb-0.5">Filing Slot</label>
+                                        <select x-model="doc.document_type_id" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-indigo-500">
+                                            <template x-for="t in documentTypes" :key="t.id">
+                                                <option :value="t.id" x-text="t.name" :selected="String(doc.document_type_id) === String(t.id)"></option>
+                                            </template>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-semibold text-slate-400 mb-0.5">Expiry Date</label>
+                                        <input type="date" x-model="doc.expiry_date" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-indigo-500">
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
                     </div>
                 </div>
             </div>
@@ -325,6 +415,36 @@
                             <span class="font-medium text-white text-xs mt-0.5 block" x-text="extractedFields.district"></span>
                         </div>
                     </template>
+
+                    <template x-if="extractedFields.province">
+                        <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                            <span class="text-[10px] font-semibold text-slate-400 uppercase block">Province</span>
+                            <span class="font-medium text-white text-xs mt-0.5 block" x-text="extractedFields.province"></span>
+                        </div>
+                    </template>
+
+                    <template x-if="extractedFields.address">
+                        <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 sm:col-span-2">
+                            <span class="text-[10px] font-semibold text-slate-400 uppercase block">Address</span>
+                            <span class="font-medium text-white text-xs mt-0.5 block truncate" x-text="extractedFields.address"></span>
+                        </div>
+                    </template>
+
+                    <template x-if="extractedFields.medical_status">
+                        <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                            <span class="text-[10px] font-semibold text-slate-400 uppercase block">Medical Status</span>
+                            <span class="font-bold text-xs mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded"
+                                :class="extractedFields.medical_status.toLowerCase() === 'fit' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'"
+                                x-text="extractedFields.medical_status.toLowerCase() === 'fit' ? '✓ FIT FOR WORK' : '⚠️ ' + extractedFields.medical_status.toUpperCase()"></span>
+                        </div>
+                    </template>
+
+                    <template x-if="extractedFields.trade_title">
+                        <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                            <span class="text-[10px] font-semibold text-slate-400 uppercase block">Detected Trade</span>
+                            <span class="font-medium text-amber-300 text-xs mt-0.5 block" x-text="extractedFields.trade_title"></span>
+                        </div>
+                    </template>
                 </div>
 
                 <!-- Collapsible Raw OCR View for Debugging -->
@@ -341,8 +461,24 @@
         </div>
 
         <!-- Registration Form -->
-        <form method="POST" action="{{ route('candidates.store') }}" enctype="multipart/form-data" class="space-y-6">
+        <form method="POST" action="{{ route('candidates.store') }}" enctype="multipart/form-data" class="space-y-6"
+            @submit="prepareFormSubmission($event)">
             @csrf
+
+            {{-- JSON Payload for AI-classified Smart Dossier Documents (100% reliable across browsers) --}}
+            <input type="hidden" name="dossier_documents_json" id="dossier_documents_json" :value="JSON.stringify(dossierDocs)">
+            <input type="hidden" name="dossier_session_token" id="dossier_session_token" :value="sessionToken">
+
+            {{-- Fallback indexed hidden inputs for AI-classified Smart Dossier Documents --}}
+            <template x-for="(doc, idx) in dossierDocs" :key="doc.id || ('dossier_input_' + idx + '_' + (doc.document_type_id || idx))">
+                <div>
+                    <input type="hidden" :name="'dossier_documents[' + idx + '][temp_id]'" :value="doc.temp_id">
+                    <input type="hidden" :name="'dossier_documents[' + idx + '][session_token]'" :value="doc.session_token">
+                    <input type="hidden" :name="'dossier_documents[' + idx + '][document_type_id]'" :value="doc.document_type_id">
+                    <input type="hidden" :name="'dossier_documents[' + idx + '][original_name]'" :value="doc.original_name">
+                    <input type="hidden" :name="'dossier_documents[' + idx + '][expiry_date]'" :value="doc.expiry_date || ''">
+                </div>
+            </template>
 
             {{-- Hidden file input populated by Smart Passport Scanner to auto-save to Candidate Documents --}}
             <input type="file" name="passport_document" id="passport-document-hidden" class="hidden">
@@ -360,11 +496,86 @@
                 </button>
             </div>
 
-            <!-- 1. Personal Identity & Bio -->
+            <!-- 1. Recruitment Lot & Employer -->
+            <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 shadow-xl space-y-4">
+                <div class="border-b border-slate-800/80 pb-3 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-sm font-bold text-white flex items-center">
+                            <span class="w-6 h-6 rounded-lg bg-indigo-600/30 border border-indigo-500/40 text-indigo-400 text-xs flex items-center justify-center mr-2 font-bold">1</span>
+                            Recruitment Lot & Employer
+                        </h2>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Select the government Lot Number for this candidate registration.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">
+                            Government Lot Number
+                        </label>
+                        <select name="demand_id" x-model="selectedDemandId" @change="onDemandChange()"
+                            class="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+                            <option value="">-- Select Lot Number / Unassigned --</option>
+                            @foreach($demands as $demand)
+                                <option value="{{ $demand->id }}">
+                                    Lot #{{ $demand->lot_number }} — {{ $demand->company?->name }} ({{ $demand->country?->name }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">
+                            Trade / Position
+                        </label>
+                        <select name="demand_job_id" x-model="selectedJobId" :disabled="!selectedDemandId"
+                            class="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <option value="">-- Select Trade (Optional) --</option>
+                            <template x-for="job in filteredJobs" :key="job.id">
+                                <option :value="job.id" x-text="job.job_title"></option>
+                            </template>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Clean Info: Company Name, Country, and Lot Number -->
+                <template x-if="selectedDemand">
+                    <div class="p-3.5 bg-slate-950/70 border border-indigo-500/30 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center space-x-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 font-bold shrink-0">
+                                🏢
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-slate-400 uppercase font-semibold block leading-tight">Company Name</span>
+                                <span class="font-bold text-white text-xs" x-text="selectedDemand?.company?.name"></span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="text-[10px] text-slate-400 uppercase font-semibold block leading-tight">Country</span>
+                            <span class="font-medium text-slate-200 text-xs" x-text="selectedDemand?.country?.name"></span>
+                        </div>
+
+                        <div>
+                            <span class="text-[10px] text-slate-400 uppercase font-semibold block leading-tight">Lot Number</span>
+                            <span class="font-mono font-bold text-amber-300 text-xs" x-text="'Lot #' + (selectedDemand?.lot_number || '')"></span>
+                        </div>
+
+                        <template x-if="selectedJob">
+                            <div>
+                                <span class="text-[10px] text-slate-400 uppercase font-semibold block leading-tight">Trade Position</span>
+                                <span class="font-semibold text-emerald-400 text-xs" x-text="selectedJob?.job_title"></span>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+
+            <!-- 2. Personal Identity & Bio -->
             <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 shadow-xl space-y-4">
                 <div class="border-b border-slate-800/80 pb-3">
                     <h2 class="text-sm font-bold text-white flex items-center">
-                        <span class="w-6 h-6 rounded-lg bg-indigo-600/30 border border-indigo-500/40 text-indigo-400 text-xs flex items-center justify-center mr-2">1</span>
+                        <span class="w-6 h-6 rounded-lg bg-violet-600/30 border border-violet-500/40 text-violet-400 text-xs flex items-center justify-center mr-2">2</span>
                         Personal & Identity Details
                     </h2>
                     <p class="text-[11px] text-slate-400 mt-0.5">Full official name as per National Citizenship and Passport.</p>
@@ -410,8 +621,8 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Primary Phone <span class="text-rose-400">*</span></label>
-                        <input type="text" name="phone" value="{{ old('phone') }}" required placeholder="+977-9800000000"
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Primary Phone</label>
+                        <input type="text" name="phone" value="{{ old('phone') }}" placeholder="+977-9800000000"
                             class="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 @error('phone') border-rose-500 @enderror">
                         @error('phone') <p class="text-[10px] text-rose-400 mt-1">{{ $message }}</p> @enderror
                     </div>
@@ -452,12 +663,12 @@
                 </div>
             </div>
 
-            <!-- 2. Passport Credentials & Validation -->
+            <!-- 3. Passport Credentials & Validation -->
             <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 shadow-xl space-y-4">
                 <div class="border-b border-slate-800/80 pb-3 flex items-center justify-between">
                     <div>
                         <h2 class="text-sm font-bold text-white flex items-center">
-                            <span class="w-6 h-6 rounded-lg bg-emerald-600/30 border border-emerald-500/40 text-emerald-400 text-xs flex items-center justify-center mr-2">2</span>
+                            <span class="w-6 h-6 rounded-lg bg-emerald-600/30 border border-emerald-500/40 text-emerald-400 text-xs flex items-center justify-center mr-2">3</span>
                             Passport Credentials & Verification
                         </h2>
                         <p class="text-[11px] text-slate-400 mt-0.5">Government travel document verification with duplicate detection.</p>
@@ -512,11 +723,11 @@
                 </div>
             </div>
 
-            <!-- 3. Work Experience & Medical -->
+            <!-- 4. Work Experience & Medical -->
             <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 shadow-xl space-y-4">
                 <div class="border-b border-slate-800/80 pb-3">
                     <h2 class="text-sm font-bold text-white flex items-center">
-                        <span class="w-6 h-6 rounded-lg bg-amber-600/30 border border-amber-500/40 text-amber-400 text-xs flex items-center justify-center mr-2">3</span>
+                        <span class="w-6 h-6 rounded-lg bg-amber-600/30 border border-amber-500/40 text-amber-400 text-xs flex items-center justify-center mr-2">4</span>
                         Experience & Medical Screening
                     </h2>
                     <p class="text-[11px] text-slate-400 mt-0.5">Previous employment background and health assessment status.</p>
@@ -550,40 +761,14 @@
                 </div>
             </div>
 
-            <!-- 4. Demand Assignment & Lifecycle -->
+            <!-- 5. Staff PRO Assignment & Lifecycle Stage -->
             <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 shadow-xl space-y-4">
                 <div class="border-b border-slate-800/80 pb-3">
                     <h2 class="text-sm font-bold text-white flex items-center">
-                        <span class="w-6 h-6 rounded-lg bg-purple-600/30 border border-purple-500/40 text-purple-400 text-xs flex items-center justify-center mr-2">4</span>
-                        Recruitment Lot Assignment & Workflow Stage
+                        <span class="w-6 h-6 rounded-lg bg-sky-600/30 border border-sky-500/40 text-sky-400 text-xs flex items-center justify-center mr-2 font-bold">5</span>
+                        PRO Assignment & Workflow Stage
                     </h2>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Assign candidate to an active demand quota and link to assigned PRO.</p>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Select Demand Lot (Optional)</label>
-                        <select name="demand_id" x-model="selectedDemandId"
-                            class="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
-                            <option value="">-- Unassigned (General Candidate Pool) --</option>
-                            @foreach($demands as $demand)
-                                <option value="{{ $demand->id }}">
-                                    Lot #{{ $demand->lot_number }} — {{ $demand->company?->name }} ({{ $demand->country?->name }})
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Select Trade / Position</label>
-                        <select name="demand_job_id" x-model="selectedJobId" :disabled="!selectedDemandId"
-                            class="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed">
-                            <option value="">-- Select Specific Trade Position --</option>
-                            <template x-for="job in filteredJobs" :key="job.id">
-                                <option :value="job.id" x-text="`${job.job_title} (${job.currency} ${job.basic_salary} / mo, Quota: ${job.quota})`"></option>
-                            </template>
-                        </select>
-                    </div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Assign handling staff PRO and set initial recruitment pipeline status.</p>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -636,11 +821,13 @@
     </div>
 
     {{-- Cleanly separated Alpine Component definition inside <script> so < and > never break HTML attributes --}}
+    <script src="{{ asset('vendor/pdf-lib/pdf-lib.min.js') }}"></script>
     <script>
         function registerCandidateRegistrationComponent() {
             if (typeof Alpine !== 'undefined') {
-                Alpine.data('candidateRegistration', (demandsList, initDemandId, initJobId, initPassport) => ({
+                Alpine.data('candidateRegistration', (demandsList, initDemandId, initJobId, initPassport, docTypesList) => ({
                 demands: demandsList || [],
+                documentTypes: docTypesList || [],
                 selectedDemandId: initDemandId || '',
                 selectedJobId: initJobId || '',
                 passport: initPassport || '',
@@ -653,6 +840,9 @@
                 scannerState: 'idle',
                 scanProgress: 0,
                 scanMessage: '',
+                dragOver: false,
+                dossierDocs: [],
+                sessionToken: '',
                 passportPreview: null,
                 hasUploadedDocument: false,
                 uploadedFileName: '',
@@ -669,10 +859,26 @@
                 // Mode 3: Raw document text
                 docRawText: '',
 
+                get selectedDemand() {
+                    if (!this.selectedDemandId) return null;
+                    return this.demands.find(d => String(d.id) === String(this.selectedDemandId)) || null;
+                },
+
+                get selectedJob() {
+                    if (!this.selectedJobId || !this.selectedDemand) return null;
+                    return (this.selectedDemand.demand_jobs || []).find(j => String(j.id) === String(this.selectedJobId)) || null;
+                },
+
                 get filteredJobs() {
-                    if (!this.selectedDemandId) return [];
-                    const dem = this.demands.find(d => d.id == this.selectedDemandId);
-                    return dem ? (dem.demand_jobs || []) : [];
+                    if (!this.selectedDemand) return [];
+                    return this.selectedDemand.demand_jobs || [];
+                },
+
+                onDemandChange() {
+                    const jobs = this.filteredJobs;
+                    if (!jobs.some(j => String(j.id) === String(this.selectedJobId))) {
+                        this.selectedJobId = '';
+                    }
                 },
 
                 async checkPassport() {
@@ -700,22 +906,157 @@
                     }
                 },
 
-                // --- Image Preprocessing & Multi-pass OCR ---
+                // --- Smart Multi-Document & PDF Dossier Upload & Splitting ---
+                async handleDossierDrop(event) {
+                    const files = event.dataTransfer ? event.dataTransfer.files : [];
+                    if (files.length > 0) {
+                        await this.processDossierFiles(Array.from(files));
+                    }
+                },
+
+                async handleDossierUpload(event) {
+                    const files = event.target.files ? Array.from(event.target.files) : [];
+                    if (files.length > 0) {
+                        await this.processDossierFiles(files);
+                    }
+                },
+
+                async processDossierFiles(rawFiles) {
+                    if (!rawFiles || rawFiles.length === 0) return;
+
+                    const files = Array.from(rawFiles);
+                    this.scannerState = 'scanning';
+                    this.scanProgress = 20;
+                    this.scanMessage = `Uploading ${files.length} document(s) for Gemini Multimodal Analysis...`;
+                    this.autoFilledFields = [];
+
+                    // Progress pulse ticker while AI is analyzing
+                    let progressInterval = setInterval(() => {
+                        if (this.scanProgress < 85 && this.scannerState === 'scanning') {
+                            this.scanProgress += 5;
+                        }
+                    }, 1200);
+
+                    try {
+                        const formData = new FormData();
+                        let pageCount = 0;
+
+                        for (const file of files) {
+                            if (!/\.pdf$/i.test(file.name)) {
+                                formData.append('files[]', file);
+                                pageCount++;
+                                continue;
+                            }
+
+                            if (!window.PDFLib) {
+                                throw new Error('PDF splitter could not load. Please refresh the page and try again.');
+                            }
+
+                            let sourcePdf;
+                            try {
+                                sourcePdf = await PDFLib.PDFDocument.load(await file.arrayBuffer());
+                            } catch (error) {
+                                throw new Error(`Could not open ${file.name}. Please use a readable, unprotected PDF.`);
+                            }
+                            const sourcePageCount = sourcePdf.getPageCount();
+                            if (pageCount + sourcePageCount > 15) {
+                                throw new Error('Please scan at most 15 pages at a time.');
+                            }
+                            if (sourcePageCount <= 1) {
+                                formData.append('files[]', file);
+                                pageCount++;
+                                continue;
+                            }
+
+                            formData.append('master_files[]', file);
+                            const baseName = file.name.replace(/\.pdf$/i, '');
+                            for (let pageIndex = 0; pageIndex < sourcePageCount; pageIndex++) {
+                                const pagePdf = await PDFLib.PDFDocument.create();
+                                const [page] = await pagePdf.copyPages(sourcePdf, [pageIndex]);
+                                pagePdf.addPage(page);
+                                const pageBytes = await pagePdf.save();
+                                const pageFile = new File([pageBytes], `${baseName} (Page ${pageIndex + 1}).pdf`, { type: 'application/pdf' });
+                                formData.append('files[]', pageFile);
+                                pageCount++;
+                            }
+                        }
+
+                        if (pageCount > 15 || pageCount + formData.getAll('master_files[]').length > 20) {
+                            throw new Error('Please scan fewer files or pages at a time.');
+                        }
+
+                        this.scanProgress = 40;
+                        this.scanMessage = `Gemini 2.5 Flash reading all pages, classifying slots & extracting candidate data...`;
+
+                        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                        const response = await fetch('{{ route("candidates.smart-dossier-scan") }}', {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': csrfToken,
+                                'Accept': 'application/json',
+                            },
+                            body: formData,
+                        });
+
+                        clearInterval(progressInterval);
+                        this.scanProgress = 90;
+                        this.scanMessage = `Filing documents into dossier slots...`;
+
+                        const data = await response.json();
+
+                        if (data.success && data.documents && data.documents.length > 0) {
+                            this.dossierDocs = data.documents;
+                            this.sessionToken = data.session_token;
+                            this.scannerState = 'success';
+                            this.scanProgress = 100;
+                            this.scanMessage = data.documents.some(doc => doc.needs_review)
+                                ? `Separated ${data.documents.length} files. Review the highlighted filing slots before saving.`
+                                : `Successfully analyzed & separated ${data.documents.length} documents! Details auto-filled.`;
+
+                            const passportDoc = data.documents.find(d => d.document_type_code === 'passport');
+                            if (passportDoc) {
+                                this.hasUploadedDocument = true;
+                                this.uploadedFileName = passportDoc.original_name;
+                            }
+
+                            if (data.candidate_fields && Object.keys(data.candidate_fields).length > 0) {
+                                this.extractedFields = data.candidate_fields;
+                                this.applyExtractedFields(data.candidate_fields);
+                            }
+                        } else {
+                            this.scannerState = 'error';
+                            this.scanProgress = 100;
+                            this.scanMessage = data.error || (data.message ? data.message : 'Could not analyze uploaded documents. Please try again.');
+                        }
+                    } catch (err) {
+                        clearInterval(progressInterval);
+                        console.error('Dossier Scan Error:', err);
+                        this.scannerState = 'error';
+                        this.scanProgress = 100;
+                        this.scanMessage = err.message || 'Network or timeout error during dossier scanning. Please check your connection and try again.';
+                    }
+                },
+
+                removeDossierDoc(idx) {
+                    this.dossierDocs.splice(idx, 1);
+                },
+
+                prepareFormSubmission(event) {
+                    const jsonInput = document.getElementById('dossier_documents_json');
+                    if (jsonInput && this.dossierDocs) {
+                        jsonInput.value = JSON.stringify(this.dossierDocs);
+                    }
+                    const tokenInput = document.getElementById('dossier_session_token');
+                    if (tokenInput && this.sessionToken) {
+                        tokenInput.value = this.sessionToken;
+                    }
+                },
+
+                // --- Legacy single image upload fallback ---
                 handlePassportUpload(event) {
                     const file = event.target.files[0];
                     if (!file) return;
-                    if (!file.type.startsWith('image/')) {
-                        this.scannerState = 'error';
-                        this.scanMessage = 'Please upload an image file (JPG, PNG, WEBP).';
-                        return;
-                    }
-
-                    const reader = new FileReader();
-                    reader.onload = (e) => { this.passportPreview = e.target.result; };
-                    reader.readAsDataURL(file);
-
-                    this.syncFileToForm(file);
-                    this.runOCR(file);
+                    this.processDossierFiles([file]);
                 },
 
                 syncFileToForm(file) {
@@ -740,190 +1081,79 @@
                     this.uploadedFileName = '';
                 },
 
-                preprocessImage(file, cropMRZ = false) {
-                    return new Promise((resolve) => {
-                        const img = new Image();
-                        img.onload = () => {
-                            const canvas = document.createElement('canvas');
-                            const ctx = canvas.getContext('2d');
-
-                            let startY = 0;
-                            let height = img.height;
-                            if (cropMRZ) {
-                                startY = Math.floor(img.height * 0.65);
-                                height = img.height - startY;
-                            }
-
-                            const scale = Math.max(1, 1800 / img.width);
-                            canvas.width = Math.floor(img.width * scale);
-                            canvas.height = Math.floor(height * scale);
-
-                            ctx.drawImage(img, 0, startY, img.width, height, 0, 0, canvas.width, canvas.height);
-
-                            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                            const data = imageData.data;
-                            const contrast = 1.6;
-                            const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
-
-                            for (let i = 0; i < data.length; i += 4) {
-                                const gray = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
-                                const enhanced = Math.min(255, Math.max(0, factor * (gray - 128) + 128));
-                                data[i] = enhanced;
-                                data[i+1] = enhanced;
-                                data[i+2] = enhanced;
-                            }
-                            ctx.putImageData(imageData, 0, 0);
-
-                            canvas.toBlob((blob) => resolve(blob), 'image/png');
-                        };
-                        img.src = URL.createObjectURL(file);
-                    });
-                },
-
+                /**
+                 * Server-side OCR via Google Cloud Vision API.
+                 * Sends the passport image to the Laravel backend which
+                 * calls Google Vision, parses MRZ with check digit validation,
+                 * and returns structured fields.
+                 */
                 async runOCR(file) {
                     this.scannerState = 'scanning';
-                    this.scanProgress = 5;
-                    this.scanMessage = 'Optimizing passport image contrast...';
+                    this.scanProgress = 15;
+                    this.scanMessage = 'Uploading passport photo for AI Vision analysis...';
                     this.autoFilledFields = [];
                     this.extractedFields = {};
                     this.ocrRawText = '';
 
                     try {
-                        this.scanMessage = 'Analyzing Machine Readable Zone (MRZ)...';
-                        const mrzImage = await this.preprocessImage(file, true);
-                        
-                        const mrzResult = await Tesseract.recognize(mrzImage, 'eng', {
-                            logger: (m) => {
-                                if (m.status === 'recognizing text') {
-                                    this.scanProgress = 10 + Math.round(m.progress * 45);
-                                    this.scanMessage = 'Scanning MRZ lines... ' + this.scanProgress + '%';
-                                }
-                            }
+                        const formData = new FormData();
+                        formData.append('passport_image', file);
+
+                        this.scanProgress = 40;
+                        this.scanMessage = 'AI Vision analyzing document structure & MRZ...';
+
+                        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                        const response = await fetch('{{ route("candidates.passport-ocr") }}', {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': csrfToken,
+                                'Accept': 'application/json',
+                            },
+                            body: formData,
                         });
 
-                        let mrzText = mrzResult.data.text || '';
-                        this.ocrRawText = '=== MRZ CROP OCR ===\n' + mrzText;
-                        let parsed = this.parseMRZ(mrzText);
+                        this.scanProgress = 80;
+                        this.scanMessage = 'Validating extracted data and check digits...';
 
-                        if (!parsed || Object.keys(parsed).length < 2) {
-                            this.scanMessage = 'Deep scanning full passport page...';
-                            const fullImage = await this.preprocessImage(file, false);
-                            const fullResult = await Tesseract.recognize(fullImage, 'eng', {
-                                logger: (m) => {
-                                    if (m.status === 'recognizing text') {
-                                        this.scanProgress = 55 + Math.round(m.progress * 40);
-                                        this.scanMessage = 'Scanning full document... ' + this.scanProgress + '%';
-                                    }
-                                }
-                            });
+                        const data = await response.json();
 
-                            const fullText = fullResult.data.text || '';
-                            this.ocrRawText += '\n\n=== FULL PAGE OCR ===\n' + fullText;
-                            parsed = this.parseMRZ(fullText);
-
-                            if (!parsed || Object.keys(parsed).length < 2) {
-                                const visualFallback = this.parseFullText(fullText);
-                                if (visualFallback && Object.keys(visualFallback).length >= 2) {
-                                    parsed = visualFallback;
-                                }
-                            }
+                        if (data.raw_text) {
+                            this.ocrRawText = data.raw_text;
                         }
 
-                        if (parsed && Object.keys(parsed).length >= 2) {
-                            this.extractedFields = parsed;
+                        if (data.success && data.fields && Object.keys(data.fields).length >= 2) {
+                            this.extractedFields = data.fields;
                             this.scannerState = 'success';
                             this.scanProgress = 100;
-                            this.scanMessage = 'Successfully extracted ' + Object.keys(parsed).length + ' fields!';
-                            this.applyExtractedFields(parsed);
+                            const engine = data.engine || 'AI Vision';
+                            this.scanMessage = `Successfully extracted ${Object.keys(data.fields).length} fields! (${engine})`;
+                            this.applyExtractedFields(data.fields);
                         } else {
                             this.scannerState = 'error';
                             this.scanProgress = 100;
-                            this.scanMessage = 'Could not reliably detect MRZ lines from this image. Please switch to the "Type / Paste MRZ" tab for instant 100% accurate results!';
+                            this.scanMessage = data.error || 'Could not extract passport data. Try the "Type / Paste MRZ" tab for instant manual auto-fill.';
                         }
                     } catch (err) {
-                        console.error('OCR Processing Error:', err);
+                        console.error('Passport OCR Error:', err);
                         this.scannerState = 'error';
-                        this.scanMessage = 'OCR engine encountered an error. Please try another image or switch to "Type / Paste MRZ" tab.';
+                        this.scanProgress = 100;
+                        this.scanMessage = 'Network error during OCR. Please check your connection and try again.';
                     }
                 },
 
-                // --- Character Sanitization & OCR Error Correction ---
+                // --- Client-side MRZ helpers (used by the manual "Type / Paste MRZ" tab) ---
                 correctOCRErrors(line) {
                     let fixed = (line || '').replace(/\s+/g, '').toUpperCase();
-                    fixed = fixed.replace(/[«»]/g, '<')
+                    fixed = fixed.replace(/[«»‹›]/g, '<')
                                  .replace(/[(){}\[\]]/g, '<')
-                                 .replace(/[/\\|—–_-]/g, '<');
-                    fixed = fixed.replace(/[^A-Z0-9<]/g, '');
-                    return fixed;
+                                 .replace(/[/\\|—–_\-~.,;:]/g, '<');
+                    return fixed.replace(/[^A-Z0-9<]/g, '');
                 },
 
                 sanitizeDigits(str) {
                     if (!str) return '';
-                    const map = {
-                        'O': '0', 'o': '0', 'Q': '0', 'D': '0',
-                        'I': '1', 'i': '1', 'L': '1', 'l': '1', '|': '1', '!': '1',
-                        'Z': '2', 'z': '2',
-                        'S': '5', 's': '5',
-                        'G': '6', 'b': '6',
-                        'B': '8',
-                        'g': '9', 'q': '9'
-                    };
-                    return str.split('').map(function(c) { return map[c] || c; }).join('').replace(/\D/g, '');
-                },
-
-                calculateCheckDigit(str) {
-                    const weights = [7, 3, 1];
-                    let sum = 0;
-                    for (let i = 0; i < str.length; i++) {
-                        const c = str.charAt(i);
-                        let val = 0;
-                        if (c >= '0' && c <= '9') val = parseInt(c);
-                        else if (c >= 'A' && c <= 'Z') val = c.charCodeAt(0) - 55;
-                        else if (c === '<') val = 0;
-                        sum += val * weights[i % 3];
-                    }
-                    return sum % 10;
-                },
-
-                parseMRZ(rawText) {
-                    if (!rawText) return null;
-                    const lines = rawText.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
-                    let candidates = [];
-
-                    for (let i = 0; i < lines.length; i++) {
-                        const cleaned = this.correctOCRErrors(lines[i]);
-                        if (cleaned.length >= 36 && cleaned.length <= 50) {
-                            const ltCount = (cleaned.match(/</g) || []).length;
-                            if (ltCount >= 2 || cleaned.startsWith('P')) {
-                                candidates.push(cleaned);
-                            }
-                        }
-                    }
-
-                    if (candidates.length < 2) return null;
-
-                    let line1 = null, line2 = null;
-                    for (let j = 0; j < candidates.length; j++) {
-                        const c = candidates[j];
-                        if (!line1 && c.startsWith('P')) {
-                            line1 = c;
-                        } else if (!line2 && !c.startsWith('P')) {
-                            line2 = c;
-                        }
-                    }
-
-                    if (!line1 || !line2) {
-                        line1 = candidates[candidates.length - 2];
-                        line2 = candidates[candidates.length - 1];
-                    }
-
-                    if (line2.startsWith('P') && !line1.startsWith('P')) {
-                        const temp = line1;
-                        line1 = line2;
-                        line2 = temp;
-                    }
-
-                    return this.parseMRZLines(line1, line2);
+                    const map = { 'O':'0','D':'0','I':'1','L':'1','Z':'2','S':'5','G':'6','B':'8' };
+                    return str.toUpperCase().split('').map(c => map[c] || c).join('').replace(/\D/g, '');
                 },
 
                 parseMRZLines(line1, line2) {
@@ -931,9 +1161,14 @@
                     line1 = this.correctOCRErrors(line1);
                     line2 = this.correctOCRErrors(line2);
 
+                    if (line1.length < 44) line1 += '<'.repeat(44 - line1.length);
+                    if (line2.length < 44) line2 += '<'.repeat(44 - line2.length);
+                    line1 = line1.substring(0, 44);
+                    line2 = line2.substring(0, 44);
+
                     const result = {};
 
-                    // --- LINE 1: Name Extraction ---
+                    // LINE 1: Name
                     if (line1.length >= 10) {
                         let namePortion = line1;
                         if (namePortion.startsWith('P<') && namePortion.length > 5) {
@@ -945,41 +1180,33 @@
                         const parts = namePortion.split(/<<+/);
                         if (parts.length >= 1) {
                             const surname = parts[0].replace(/</g, ' ').trim();
-                            if (surname.length > 0) result.last_name = this.titleCase(surname);
+                            if (surname.length >= 2) result.last_name = this.titleCase(surname);
 
                             if (parts.length >= 2) {
-                                const givenRaw = parts[1].replace(/</g, ' ').trim();
-                                const givenParts = givenRaw.split(/\s+/).filter(Boolean);
+                                const givenParts = parts[1].replace(/</g, ' ').trim().split(/\s+/).filter(t => t.length >= 2);
                                 if (givenParts.length > 0) {
                                     result.first_name = this.titleCase(givenParts[0]);
-                                    if (givenParts.length > 1) {
-                                        result.middle_name = this.titleCase(givenParts.slice(1).join(' '));
-                                    }
+                                    if (givenParts.length > 1) result.middle_name = this.titleCase(givenParts.slice(1).join(' '));
                                 }
                             }
                         }
                     }
 
-                    // --- LINE 2: Passport Number, DOB, Sex, Expiry ---
+                    // LINE 2: Passport number, DOB, sex, expiry
                     if (line2.length >= 25) {
                         let rawPP = line2.substring(0, 9).replace(/</g, '');
                         if (/^P[A-Z]/i.test(rawPP)) {
-                            const prefix = rawPP.substring(0, 2).toUpperCase();
-                            const digits = this.sanitizeDigits(rawPP.substring(2));
-                            rawPP = prefix + digits;
+                            rawPP = rawPP.substring(0, 2).toUpperCase() + this.sanitizeDigits(rawPP.substring(2));
                         } else {
                             rawPP = this.sanitizeDigits(rawPP);
                         }
-                        if (rawPP.length >= 6) {
-                            result.passport_number = rawPP;
-                        }
+                        if (rawPP.length >= 6) result.passport_number = rawPP;
 
                         if (line2.length >= 19) {
                             const rawDob = this.sanitizeDigits(line2.substring(13, 19));
                             if (rawDob.length === 6) {
                                 const yy = parseInt(rawDob.substring(0, 2), 10);
-                                const mm = rawDob.substring(2, 4);
-                                const dd = rawDob.substring(4, 6);
+                                const mm = rawDob.substring(2, 4), dd = rawDob.substring(4, 6);
                                 const fullYear = yy > 40 ? (1900 + yy) : (2000 + yy);
                                 const mInt = parseInt(mm, 10), dInt = parseInt(dd, 10);
                                 if (mInt >= 1 && mInt <= 12 && dInt >= 1 && dInt <= 31) {
@@ -989,65 +1216,27 @@
                         }
 
                         if (line2.length >= 21) {
-                            const sexChar = line2.charAt(20).toUpperCase();
-                            if (sexChar === 'M' || sexChar === '1' || sexChar === 'L') {
-                                result.gender = 'male';
-                            } else if (sexChar === 'F' || sexChar === 'E' || sexChar === 'P') {
-                                result.gender = 'female';
-                            }
+                            const sexChar = line2.charAt(20);
+                            if ('M1L'.includes(sexChar)) result.gender = 'male';
+                            else if ('FEP'.includes(sexChar)) result.gender = 'female';
                         }
 
                         if (line2.length >= 27) {
                             const rawExp = this.sanitizeDigits(line2.substring(21, 27));
                             if (rawExp.length === 6) {
                                 const yy = parseInt(rawExp.substring(0, 2), 10);
-                                const mm = rawExp.substring(2, 4);
-                                const dd = rawExp.substring(4, 6);
+                                const mm = rawExp.substring(2, 4), dd = rawExp.substring(4, 6);
                                 const fullYear = 2000 + yy;
                                 const mInt = parseInt(mm, 10), dInt = parseInt(dd, 10);
                                 if (mInt >= 1 && mInt <= 12 && dInt >= 1 && dInt <= 31) {
                                     result.passport_expiry_date = `${fullYear}-${mm}-${dd}`;
-                                    const issueYear = fullYear - 10;
-                                    const issueDay = String(Math.min(31, dInt + 1)).padStart(2, '0');
-                                    result.passport_issue_date = `${issueYear}-${mm}-${issueDay}`;
+                                    result.passport_issue_date = `${fullYear - 10}-${mm}-${String(Math.min(31, dInt + 1)).padStart(2, '0')}`;
                                 }
                             }
                         }
                     }
 
                     return Object.keys(result).length >= 2 ? result : null;
-                },
-
-                parseFullText(text) {
-                    const result = {};
-                    const upper = (text || '').toUpperCase();
-
-                    const ppMatch = upper.match(/\b(PA\d{7}|PB\d{7}|PC\d{7}|[A-Z]\d{7,8}|\d{8})\b/);
-                    if (ppMatch) result.passport_number = ppMatch[1];
-
-                    const snMatch = upper.match(/(?:SURNAME|FAMILY\s*NAME|थर)[:\s]*([A-Z]+)/);
-                    if (snMatch) result.last_name = this.titleCase(snMatch[1]);
-
-                    const gnMatch = upper.match(/(?:GIVEN\s*NAMES?|FIRST\s*NAME|नाम)[:\s]*([A-Z]+(?:\s+[A-Z]+)*)/);
-                    if (gnMatch) {
-                        const parts = gnMatch[1].split(/\s+/);
-                        if (parts.length > 0) result.first_name = this.titleCase(parts[0]);
-                        if (parts.length > 1) result.middle_name = this.titleCase(parts.slice(1).join(' '));
-                    }
-
-                    if (/\b(MALE|PURUSH)\b/.test(upper)) result.gender = 'male';
-                    else if (/\b(FEMALE|MAHILA)\b/.test(upper)) result.gender = 'female';
-
-                    const districts = ['KATHMANDU', 'LALITPUR', 'BHAKTAPUR', 'POKHARA', 'KASKI', 'DANG', 'JHAPA', 'MORANG', 'SUNSARI', 'CHITWAN', 'RUPANDEHI', 'KAILALI', 'SURKHET', 'MAKWANPUR', 'BUTWAL', 'NEPAL'];
-                    for (let i = 0; i < districts.length; i++) {
-                        const d = districts[i];
-                        if (upper.includes(d)) {
-                            result.passport_issue_place = this.titleCase(d);
-                            break;
-                        }
-                    }
-
-                    return Object.keys(result).length > 0 ? result : null;
                 },
 
                 handlePasteBoxInput() {
@@ -1160,7 +1349,27 @@
                         phone: 'phone',
                         email: 'email',
                         district: 'district',
+                        province: 'province',
+                        address: 'address',
+                        medical_status: 'medical_status',
+                        experience_details: 'experience_details',
                     };
+
+                    // Auto-fill experience details from trade title if not already present
+                    if (toApply.trade_title && !toApply.experience_details) {
+                        toApply.experience_details = 'Specialization / Trade: ' + toApply.trade_title;
+                    }
+
+                    // Auto-match trade job in currently selected recruitment lot if matching
+                    if (toApply.trade_title && this.filteredJobs && this.filteredJobs.length > 0 && !this.selectedJobId) {
+                        const tradeLower = toApply.trade_title.toLowerCase();
+                        const matchedJob = this.filteredJobs.find(j =>
+                            j.job_title.toLowerCase().includes(tradeLower) || tradeLower.includes(j.job_title.toLowerCase())
+                        );
+                        if (matchedJob) {
+                            this.selectedJobId = String(matchedJob.id);
+                        }
+                    }
 
                     this.autoFilledFields = [];
 
@@ -1195,6 +1404,9 @@
                     this.scannerState = 'idle';
                     this.scanProgress = 0;
                     this.scanMessage = '';
+                    this.dragOver = false;
+                    this.dossierDocs = [];
+                    this.sessionToken = '';
                     this.passportPreview = null;
                     this.extractedFields = {};
                     this.autoFilledFields = [];
@@ -1204,7 +1416,7 @@
                     this.mrzLine2 = '';
                     this.mrzPasteBox = '';
                     this.docRawText = '';
-                    const fileInput = document.getElementById('passport-scan-input');
+                    const fileInput = document.getElementById('dossier-scan-input');
                     if (fileInput) fileInput.value = '';
                     this.clearUploadedDocument();
                 }
