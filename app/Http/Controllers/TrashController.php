@@ -4,11 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Candidate;
-use App\Models\CandidatePayment;
 use App\Models\Company;
 use App\Models\Demand;
 use App\Models\Expense;
-use App\Models\ProCommission;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,8 +22,6 @@ class TrashController extends Controller
         'demand' => Demand::class,
         'company' => Company::class,
         'expense' => Expense::class,
-        'payment' => CandidatePayment::class,
-        'commission' => ProCommission::class,
     ];
 
     /**
@@ -48,8 +44,6 @@ class TrashController extends Controller
             'demand' => Demand::onlyTrashed()->count(),
             'company' => Company::onlyTrashed()->count(),
             'expense' => Expense::onlyTrashed()->count(),
-            'payment' => CandidatePayment::onlyTrashed()->count(),
-            'commission' => ProCommission::onlyTrashed()->count(),
         ];
 
         return view('safety.trash', compact('items', 'selectedType', 'counts'));

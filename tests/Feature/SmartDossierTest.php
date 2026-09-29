@@ -398,6 +398,108 @@ class SmartDossierTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_scan_dossier_maps_every_document_type_when_two_masters_have_the_same_name(): void
+    {
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push($this->geminiResponse([
+                    'document_type' => 'dossier_bundle',
+                    'pages' => [
+                        ['page_number' => 1, 'document_type' => 'passport', 'extracted_data' => [
+                            'first_name' => 'Asha', 'passport_number' => 'PA1234567',
+                        ]],
+                        ['page_number' => 2, 'document_type' => 'passport_photo', 'extracted_data' => []],
+                    ],
+                ]))
+                ->push($this->geminiResponse([
+                    'document_type' => 'dossier_bundle',
+                    'pages' => [
+                        ['page_number' => 1, 'document_type' => 'police_clearance', 'extracted_data' => []],
+                        ['page_number' => 2, 'document_type' => 'medical_report', 'status' => 'FIT', 'extracted_data' => []],
+                    ],
+                ])),
+        ]);
+
+        $fixtureDir = base_path('tests/Fixtures');
+        $response = $this->actingAs($this->user)->postJson(route('candidates.smart-dossier-scan'), [
+            'files' => [
+                new UploadedFile("{$fixtureDir}/dossier_page_1.pdf", 'same (Page 1).pdf', 'application/pdf', null, true),
+                new UploadedFile("{$fixtureDir}/dossier_page_2.pdf", 'same (Page 2).pdf', 'application/pdf', null, true),
+                new UploadedFile("{$fixtureDir}/dossier_page_1.pdf", 'same (Page 1).pdf', 'application/pdf', null, true),
+                new UploadedFile("{$fixtureDir}/dossier_page_2.pdf", 'same (Page 2).pdf', 'application/pdf', null, true),
+            ],
+            'master_files' => [
+                new UploadedFile("{$fixtureDir}/two_page_dossier.pdf", 'same.pdf', 'application/pdf', null, true),
+                new UploadedFile("{$fixtureDir}/two_page_dossier.pdf", 'same.pdf', 'application/pdf', null, true),
+            ],
+            'page_sources' => [
+                ['master_index' => 0, 'page_number' => 1],
+                ['master_index' => 0, 'page_number' => 2],
+                ['master_index' => 1, 'page_number' => 1],
+                ['master_index' => 1, 'page_number' => 2],
+            ],
+        ]);
+
+        $response->assertOk();
+        $this->assertSame(
+            ['passport', 'photo', 'police_report', 'medical_report', 'complete_dossier', 'complete_dossier'],
+            array_column($response->json('documents'), 'document_type_code')
+        );
+        $this->assertSame('PA1234567', $response->json('candidate_fields.passport_number'));
+        $this->assertSame('fit', $response->json('candidate_fields.medical_status'));
+        Http::assertSentCount(2);
+    }
+
+    public function test_batch_upload_keeps_every_new_page_current_and_fills_empty_candidate_fields(): void
+    {
+        $candidate = Candidate::factory()->create(['passport_number' => 'PA1234567', 'district' => null]);
+        $photoType = DocumentType::where('code', 'photo')->firstOrFail();
+        $oldPhoto = CandidateDocument::factory()->create([
+            'candidate_id' => $candidate->id,
+            'document_type_id' => $photoType->id,
+            'uploaded_by' => $this->user->id,
+            'version' => 1,
+            'is_current' => true,
+        ]);
+        $token = (string) Str::uuid();
+        $page = file_get_contents(base_path('tests/Fixtures/dossier_page_1.pdf'));
+        Storage::disk('local')->put("temp_dossiers/{$token}/photo_1.pdf", $page);
+        Storage::disk('local')->put("temp_dossiers/{$token}/photo_2.pdf", $page);
+
+        $this->actingAs($this->user)->post(route('candidates.documents.batch-store', $candidate), [
+            'dossier_documents' => [
+                ['temp_id' => 'photo_1.pdf', 'session_token' => $token, 'document_type_id' => $photoType->id, 'original_name' => 'bundle (Page 1).pdf'],
+                ['temp_id' => 'photo_2.pdf', 'session_token' => $token, 'document_type_id' => $photoType->id, 'original_name' => 'bundle (Page 2).pdf'],
+            ],
+            'candidate_fields' => ['passport_number' => 'PA1234567', 'district' => 'Kathmandu'],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertFalse($oldPhoto->fresh()->is_current);
+        $this->assertSame(2, CandidateDocument::where('candidate_id', $candidate->id)->where('document_type_id', $photoType->id)->where('is_current', true)->count());
+        $this->assertSame('Kathmandu', $candidate->fresh()->district);
+    }
+
+    public function test_batch_upload_rejects_details_from_a_different_passport(): void
+    {
+        $candidate = Candidate::factory()->create(['passport_number' => 'PA1234567']);
+        $passportType = DocumentType::where('code', 'passport')->firstOrFail();
+        $token = (string) Str::uuid();
+        Storage::disk('local')->put("temp_dossiers/{$token}/passport.pdf", file_get_contents(base_path('tests/Fixtures/dossier_page_1.pdf')));
+
+        $this->actingAs($this->user)->post(route('candidates.documents.batch-store', $candidate), [
+            'dossier_documents' => [[
+                'temp_id' => 'passport.pdf',
+                'session_token' => $token,
+                'document_type_id' => $passportType->id,
+                'original_name' => 'passport.pdf',
+            ]],
+            'candidate_fields' => ['passport_number' => 'DIFFERENT123'],
+        ])->assertSessionHasErrors('candidate_fields.passport_number');
+
+        $this->assertSame(0, $candidate->documents()->count());
+        $this->assertSame('PA1234567', $candidate->fresh()->passport_number);
+    }
+
     public function test_scan_dossier_preserves_every_page_for_review_when_ai_is_rate_limited(): void
     {
         Http::fake([
@@ -419,7 +521,73 @@ class SmartDossierTest extends TestCase
         $this->assertSame(['other', 'other', 'complete_dossier'], array_column($response->json('documents'), 'document_type_code'));
         $this->assertTrue($response->json('documents.0.needs_review'));
         $this->assertTrue($response->json('documents.1.needs_review'));
+        $this->assertStringContainsString('request limit', $response->json('analysis_warning'));
         Http::assertSentCount(2);
+    }
+
+    public function test_scan_dossier_uses_flash_lite_when_primary_model_is_rate_limited(): void
+    {
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push(['error' => ['code' => 429]], 429)
+                ->push($this->geminiResponse([
+                    'document_type' => 'dossier_bundle',
+                    'candidate_details' => ['phone' => 'police-office-number', 'email' => 'medical-center@example.com'],
+                    'pages' => [
+                        ['page_number' => 1, 'document_type' => 'passport', 'extracted_data' => [
+                            'first_name' => 'Test',
+                            'passport_number' => 'PA1234567',
+                            'date_of_birth' => '2000-01-02',
+                        ]],
+                        ['page_number' => 2, 'document_type' => 'medical_report', 'status' => 'FIT', 'extracted_data' => [
+                            'email' => 'medical-center@example.com',
+                        ]],
+                    ],
+                ])),
+        ]);
+
+        $fixtureDir = base_path('tests/Fixtures');
+        $response = $this->actingAs($this->user)->postJson(route('candidates.smart-dossier-scan'), [
+            'files' => [
+                new UploadedFile("{$fixtureDir}/dossier_page_1.pdf", 'dossier (Page 1).pdf', 'application/pdf', null, true),
+                new UploadedFile("{$fixtureDir}/dossier_page_2.pdf", 'dossier (Page 2).pdf', 'application/pdf', null, true),
+            ],
+            'master_files' => [
+                new UploadedFile("{$fixtureDir}/two_page_dossier.pdf", 'dossier.pdf', 'application/pdf', null, true),
+            ],
+        ]);
+
+        $response->assertOk();
+        $this->assertSame(['passport', 'medical_report', 'complete_dossier'], array_column($response->json('documents'), 'document_type_code'));
+        $this->assertSame('PA1234567', $response->json('candidate_fields.passport_number'));
+        $this->assertSame('2000-01-02', $response->json('candidate_fields.date_of_birth'));
+        $this->assertNull($response->json('candidate_fields.phone'));
+        $this->assertNull($response->json('candidate_fields.email'));
+        $this->assertNull($response->json('analysis_warning'));
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'gemini-3.1-flash-lite:generateContent'));
+    }
+
+    public function test_scan_dossier_keeps_personal_contact_details_from_a_cv(): void
+    {
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response($this->geminiResponse([
+                'document_type' => 'other',
+                'summary' => 'Candidate CV',
+                'candidate_details' => [
+                    'phone' => '+977-9800000000',
+                    'email' => 'candidate@example.com',
+                ],
+            ])),
+        ]);
+
+        $response = $this->actingAs($this->user)->postJson(route('candidates.smart-dossier-scan'), [
+            'files' => [UploadedFile::fake()->image('candidate_cv.jpg', 800, 600)],
+        ]);
+
+        $response->assertOk();
+        $this->assertSame('+977-9800000000', $response->json('candidate_fields.phone'));
+        $this->assertSame('candidate@example.com', $response->json('candidate_fields.email'));
     }
 
     public function test_document_vault_lists_every_saved_page_even_when_they_share_a_type(): void
@@ -439,6 +607,8 @@ class SmartDossierTest extends TestCase
         $this->actingAs($this->user)
             ->get(route('candidates.documents.index', $candidate))
             ->assertOk()
+            ->assertSee('Scan Mixed PDF')
+            ->assertSee('js/smart-dossier-upload.js')
             ->assertSee('All Saved Document Pages (2)')
             ->assertSee('bundle (Page 1).pdf')
             ->assertSee('bundle (Page 2).pdf');

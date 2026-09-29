@@ -40,10 +40,13 @@
                 <span class="text-[10px] text-slate-500">Active sourcing staff</span>
             </div>
 
+            @php
+                $totalQuota = \App\Models\Demand::where('status', \App\Models\Demand::STATUS_ACTIVE)->sum('total_quota');
+            @endphp
             <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-3.5 shadow-sm">
-                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Total Collections</span>
-                <p class="text-lg font-bold text-white font-mono mt-1">NPR {{ number_format($stats['total_revenue'], 0) }}</p>
-                <span class="text-[10px] text-slate-500">Gross revenue</span>
+                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Target Quota</span>
+                <p class="text-lg font-bold text-white font-mono mt-1">{{ number_format($totalQuota) }}</p>
+                <span class="text-[10px] text-slate-500">Active quota targets</span>
             </div>
 
             <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-3.5 shadow-sm">
@@ -152,7 +155,7 @@
                         </div>
                     </div>
                     <p class="text-xs text-slate-400 leading-relaxed">
-                        Evaluates field sourcing officers by candidates registered, trade test pass rates, departure conversions, and commission earnings (paid vs pending).
+                        Evaluates field sourcing officers by candidates registered, trade interview selection pass rates, visa milestones, and overseas departure conversion ratios.
                     </p>
                 </div>
 
@@ -188,12 +191,12 @@
                             </svg>
                         </div>
                         <div>
-                            <h3 class="text-base font-bold text-white">Financial Audit &amp; Collections Report</h3>
-                            <span class="text-[10px] text-teal-400 font-mono uppercase">Fiscal Statement</span>
+                            <h3 class="text-base font-bold text-white">Agency Operational Expenses &amp; Outlays Audit Report</h3>
+                            <span class="text-[10px] text-teal-400 font-mono uppercase">Disbursement Audit</span>
                         </div>
                     </div>
                     <p class="text-xs text-slate-400 leading-relaxed">
-                        Periodic income statement showing candidate collections classified by fee head and payment method, approved agency outlays by expense head, and net operating margin.
+                        Periodic audit statement showing approved agency outlays, operational disbursements, vendor payments, and categorized office expenses.
                     </p>
                 </div>
 

@@ -165,19 +165,6 @@
                         </div>
                     </a>
 
-                    <a href="{{ route('accounts.payments.index') }}"
-                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('accounts.payments.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
-                        <div class="flex items-center">
-                            <svg class="w-4 h-4 mr-3 {{ request()->routeIs('accounts.payments.*') ? 'text-white' : 'text-emerald-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-                            </svg>
-                            <span>Candidate Receipts</span>
-                        </div>
-                        <span class="text-[10px] {{ request()->routeIs('accounts.payments.*') ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300' }} px-1.5 py-0.5 rounded font-mono">
-                            {{ \App\Models\CandidatePayment::count() }}
-                        </span>
-                    </a>
-
                     <a href="{{ route('accounts.expenses.index') }}"
                         class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('accounts.expenses.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
                         <div class="flex items-center">
@@ -192,59 +179,6 @@
                         @else
                             <span class="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded font-mono">0</span>
                         @endif
-                    </a>
-
-                    <a href="{{ route('accounts.commissions.index') }}"
-                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('accounts.commissions.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
-                        <div class="flex items-center">
-                            <svg class="w-4 h-4 mr-3 {{ request()->routeIs('accounts.commissions.*') ? 'text-white' : 'text-amber-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <span>PRO Commissions</span>
-                        </div>
-                        @php $pendingCom = \App\Models\ProCommission::where('status', 'pending')->count(); @endphp
-                        @if($pendingCom > 0)
-                            <span class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded font-mono font-bold">{{ $pendingCom }}</span>
-                        @else
-                            <span class="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded font-mono">0</span>
-                        @endif
-                    </a>
-                </div>
-            </div>
-            @endif
-
-            <!-- Dedicated PRO referral menu (PRO role only) -->
-            @if(auth()->user()->isPro())
-            <div>
-                <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Commissions</p>
-                <div class="space-y-1">
-                    <a href="{{ route('accounts.commissions.index') }}"
-                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('accounts.commissions.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
-                        <div class="flex items-center">
-                            <svg class="w-4 h-4 mr-3 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <span>My Commissions</span>
-                        </div>
-                        <span class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded font-mono">{{ auth()->user()->proCommissions()->count() }}</span>
-                    </a>
-                </div>
-            </div>
-            @endif
-
-            <!-- Reception Receipts shortcut (Reception role only) -->
-            @if(auth()->user()->isReception())
-            <div>
-                <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Billing &amp; Receipts</p>
-                <div class="space-y-1">
-                    <a href="{{ route('accounts.payments.index') }}"
-                        class="flex items-center justify-between px-3 py-2 rounded-xl transition-colors {{ request()->routeIs('accounts.payments.*') ? 'bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/30' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
-                        <div class="flex items-center">
-                            <svg class="w-4 h-4 mr-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-                            </svg>
-                            <span>Candidate Receipts</span>
-                        </div>
                     </a>
                 </div>
             </div>

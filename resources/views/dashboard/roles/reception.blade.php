@@ -17,13 +17,6 @@
             Check Passport Duplicate
         </a>
 
-        <a href="{{ route('accounts.payments.create') }}"
-            class="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 px-4 py-2.5 rounded-xl text-xs font-semibold transition flex items-center">
-            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-            </svg>
-            Issue Front-desk Receipt
-        </a>
     </div>
 
     <!-- KPI Metrics Grid -->
@@ -70,18 +63,18 @@
             <p class="text-[11px] text-slate-500 mt-1">Awaiting clinic screening</p>
         </div>
 
-        <!-- Receipts Today -->
+        <!-- In-Process Candidates -->
         <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 shadow-sm">
             <div class="flex items-center justify-between">
-                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Collections Today</p>
-                <div class="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">In-Process Pipeline</p>
+                <div class="w-8 h-8 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
                     </svg>
                 </div>
             </div>
-            <p class="text-2xl font-bold text-emerald-400 mt-2">NPR {{ number_format($data['payments_today'], 2) }}</p>
-            <p class="text-[11px] text-slate-500 mt-1">Front-desk cash &amp; advances</p>
+            <p class="text-2xl font-bold text-sky-400 mt-2">{{ $data['in_process_candidates'] }}</p>
+            <p class="text-[11px] text-slate-500 mt-1">Shortlisted &amp; selected</p>
         </div>
     </div>
 

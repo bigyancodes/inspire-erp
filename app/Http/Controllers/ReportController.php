@@ -3,11 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Candidate;
-use App\Models\CandidatePayment;
 use App\Models\Demand;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
-use App\Models\ProCommission;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -26,7 +24,6 @@ class ReportController extends Controller
             'total_candidates' => Candidate::count(),
             'deployed_candidates' => Candidate::where('status', Candidate::STATUS_DEPLOYED)->count(),
             'active_demands' => Demand::where('status', Demand::STATUS_ACTIVE)->count(),
-            'total_revenue' => (float) CandidatePayment::valid()->sum('amount'),
             'total_expenses' => (float) Expense::approved()->sum('amount'),
             'pros_count' => User::where('role', User::ROLE_PRO)->count(),
         ];
@@ -79,10 +76,6 @@ class ReportController extends Controller
                 'Lot Number',
                 'Trade Position',
                 'Assigned PRO',
-                'Agreed Fee (NPR)',
-                'Discount (NPR)',
-                'Total Paid (NPR)',
-                'Balance Due (NPR)',
                 'Registration Date',
             ]);
 
@@ -100,10 +93,6 @@ class ReportController extends Controller
                     $c->demand?->lot_number ?? '',
                     $c->demandJob?->job_title ?? '',
                     $c->pro?->name ?? 'Unassigned',
-                    number_format($c->agreed_amount, 2),
-                    number_format($c->discount_amount, 2),
-                    number_format($c->totalPaid(), 2),
-                    number_format($c->balanceDue(), 2),
                     $c->created_at?->format('Y-m-d'),
                 ]);
             }
@@ -290,9 +279,6 @@ class ReportController extends Controller
                 'Visa Endorsed',
                 'Deployed Candidates',
                 'Deployment Conversion %',
-                'Total Commissions Earned (NPR)',
-                'Commissions Paid (NPR)',
-                'Commissions Pending (NPR)',
             ]);
 
             foreach ($pros as $p) {
@@ -305,9 +291,6 @@ class ReportController extends Controller
                     $p->total_visa,
                     $p->total_deployed,
                     $p->conversion_rate.'%',
-                    number_format($p->commissions_earned, 2),
-                    number_format($p->commissions_paid, 2),
-                    number_format($p->commissions_pending, 2),
                 ]);
             }
 
@@ -330,7 +313,7 @@ class ReportController extends Controller
     }
 
     /**
-     * Finance & Accounts Revenue/Expense Audit Report.
+     * Finance & Accounts Operating Expenses Audit Report.
      */
     public function finance(Request $request): View
     {
@@ -342,43 +325,52 @@ class ReportController extends Controller
     }
 
     /**
-     * Export Financial Revenue and Expense statement to CSV.
+     * Export Financial Expense Statement to CSV.
      */
     public function exportFinanceCsv(Request $request): StreamedResponse
     {
         $this->authorizeAccess();
 
         $data = $this->buildFinanceData($request);
-        $filename = 'Financial_Report_'.date('Ymd_His').'.csv';
+        $filename = 'Financial_Expenses_Report_'.date('Ymd_His').'.csv';
 
         return response()->streamDownload(function () use ($data) {
             $handle = fopen('php://output', 'w');
             fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
 
             // Section 1: Executive KPI
-            fputcsv($handle, ['FINANCIAL REVENUE & EXPENSE AUDIT STATEMENT']);
+            fputcsv($handle, ['AGENCY OPERATIONAL EXPENSES AUDIT STATEMENT']);
             fputcsv($handle, ['Generated on', now()->format('Y-m-d H:i:s')]);
             fputcsv($handle, []);
-            fputcsv($handle, ['Metric', 'Amount (NPR)']);
-            fputcsv($handle, ['Total Revenue Collections', number_format($data['totalRevenue'], 2)]);
-            fputcsv($handle, ['Total Approved Expenses', number_format($data['totalExpenses'], 2)]);
-            fputcsv($handle, ['Net Operating Surplus / Margin', number_format($data['netSurplus'], 2)]);
-            fputcsv($handle, ['Total Outstanding Receivables Due', number_format($data['receivablesDue'], 2)]);
+            fputcsv($handle, ['Metric', 'Value']);
+            fputcsv($handle, ['Total Approved Expenses (NPR)', number_format($data['totalExpenses'], 2)]);
+            fputcsv($handle, ['Total Approved Vouchers Count', $data['totalExpenseCount']]);
+            fputcsv($handle, ['Pending Approval Vouchers Count', $data['pendingExpensesCount']]);
+            fputcsv($handle, ['Pending Approval Amount (NPR)', number_format($data['pendingExpensesAmount'], 2)]);
             fputcsv($handle, []);
 
-            // Section 2: Payments by Fee Type
-            fputcsv($handle, ['COLLECTIONS BY FEE CLASSIFICATION']);
-            fputcsv($handle, ['Classification Head', 'Realized Amount (NPR)']);
-            foreach ($data['feeTypeBreakdown'] as $fee) {
-                fputcsv($handle, [CandidatePayment::PAYMENT_TYPES[$fee->payment_type] ?? $fee->payment_type, number_format($fee->total, 2)]);
-            }
-            fputcsv($handle, []);
-
-            // Section 3: Expense Categories
+            // Section 2: Expense Categories
             fputcsv($handle, ['EXPENSES BY CATEGORY']);
             fputcsv($handle, ['Category', 'Type', 'Amount (NPR)']);
             foreach ($data['categoryBreakdown'] as $cat) {
                 fputcsv($handle, [$cat->name, ucfirst($cat->applicable_to), number_format($cat->expenses_sum_amount ?? 0, 2)]);
+            }
+            fputcsv($handle, []);
+
+            // Section 3: Expense Records
+            fputcsv($handle, ['RECENT EXPENSE VOUCHERS']);
+            fputcsv($handle, ['Voucher #', 'Title', 'Category', 'Payee', 'Date', 'Amount (NPR)', 'Recorded By', 'Approved By']);
+            foreach ($data['expensesList'] as $exp) {
+                fputcsv($handle, [
+                    $exp->expense_number,
+                    $exp->title,
+                    $exp->category?->name,
+                    $exp->payee_name ?? '—',
+                    $exp->expense_date?->format('Y-m-d'),
+                    number_format($exp->amount, 2),
+                    $exp->recordedBy?->name ?? '—',
+                    $exp->approvedBy?->name ?? '—',
+                ]);
             }
 
             fclose($handle);
@@ -452,15 +444,6 @@ class ReportController extends Controller
             ->get()
             ->map(function ($pro) {
                 $pro->conversion_rate = $pro->total_sourced > 0 ? (int) round(($pro->total_deployed / $pro->total_sourced) * 100) : 0;
-                $pro->commissions_earned = (float) ProCommission::where('pro_id', $pro->id)
-                    ->whereIn('status', [ProCommission::STATUS_APPROVED, ProCommission::STATUS_PAID])
-                    ->sum('amount');
-                $pro->commissions_paid = (float) ProCommission::where('pro_id', $pro->id)
-                    ->where('status', ProCommission::STATUS_PAID)
-                    ->sum('amount');
-                $pro->commissions_pending = (float) ProCommission::where('pro_id', $pro->id)
-                    ->where('status', ProCommission::STATUS_PENDING)
-                    ->sum('amount');
 
                 return $pro;
             })
@@ -473,43 +456,19 @@ class ReportController extends Controller
      */
     protected function buildFinanceData(Request $request): array
     {
-        $paymentsQuery = CandidatePayment::valid();
         $expensesQuery = Expense::approved();
 
         if ($request->filled('date_from')) {
-            $paymentsQuery->whereDate('receipt_date', '>=', $request->date_from);
             $expensesQuery->whereDate('expense_date', '>=', $request->date_from);
         }
         if ($request->filled('date_to')) {
-            $paymentsQuery->whereDate('receipt_date', '<=', $request->date_to);
             $expensesQuery->whereDate('expense_date', '<=', $request->date_to);
         }
 
-        $totalRevenue = (float) (clone $paymentsQuery)->sum('amount');
         $totalExpenses = (float) (clone $expensesQuery)->sum('amount');
-        $netSurplus = $totalRevenue - $totalExpenses;
-
-        // Receivables calculation
-        $candidatesWithAgreed = Candidate::where('agreed_amount', '>', 0)->get();
-        $totalAgreed = (float) $candidatesWithAgreed->sum('agreed_amount');
-        $totalDiscount = (float) $candidatesWithAgreed->sum('discount_amount');
-        $netExpected = max(0, $totalAgreed - $totalDiscount);
-        $totalCollectionsAllTime = (float) CandidatePayment::valid()->sum('amount');
-        $receivablesDue = max(0, $netExpected - $totalCollectionsAllTime);
-
-        // Breakdown by payment fee type
-        $feeTypeBreakdown = (clone $paymentsQuery)
-            ->selectRaw('payment_type, sum(amount) as total, count(*) as count')
-            ->groupBy('payment_type')
-            ->orderByDesc('total')
-            ->get();
-
-        // Breakdown by payment method
-        $methodBreakdown = (clone $paymentsQuery)
-            ->selectRaw('payment_method, sum(amount) as total, count(*) as count')
-            ->groupBy('payment_method')
-            ->orderByDesc('total')
-            ->get();
+        $totalExpenseCount = (clone $expensesQuery)->count();
+        $pendingExpensesCount = Expense::pending()->count();
+        $pendingExpensesAmount = (float) Expense::pending()->sum('amount');
 
         // Breakdown by expense category
         $categoryBreakdown = ExpenseCategory::withSum(['expenses' => function ($q) use ($request) {
@@ -524,14 +483,19 @@ class ReportController extends Controller
             ->orderByDesc('expenses_sum_amount')
             ->get();
 
+        $expensesList = (clone $expensesQuery)
+            ->with(['category', 'recordedBy', 'approvedBy'])
+            ->latest('expense_date')
+            ->limit(50)
+            ->get();
+
         return compact(
-            'totalRevenue',
             'totalExpenses',
-            'netSurplus',
-            'receivablesDue',
-            'feeTypeBreakdown',
-            'methodBreakdown',
-            'categoryBreakdown'
+            'totalExpenseCount',
+            'pendingExpensesCount',
+            'pendingExpensesAmount',
+            'categoryBreakdown',
+            'expensesList'
         );
     }
 

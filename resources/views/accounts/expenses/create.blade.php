@@ -17,10 +17,10 @@
                 <div>
                     <span class="text-[10px] font-mono uppercase bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded font-bold">Candidate Linked</span>
                     <h3 class="text-sm font-bold text-white mt-1">{{ $selectedCandidate->full_name }} ({{ $selectedCandidate->candidate_code }})</h3>
-                    <p class="text-xs text-slate-400">Direct candidate cost will be documented in their financial ledger upon approval.</p>
+                    <p class="text-xs text-slate-400">Direct operational recruitment cost linked to candidate profile.</p>
                 </div>
-                <a href="{{ route('candidates.ledger.show', $selectedCandidate) }}" class="text-xs text-indigo-400 hover:underline">
-                    View Statement &rarr;
+                <a href="{{ route('candidates.show', $selectedCandidate) }}" class="text-xs text-indigo-400 hover:underline">
+                    View Candidate Dossier &rarr;
                 </a>
             </div>
         @endif

@@ -11,7 +11,7 @@
                 <div>
                     <h4 class="text-sm font-semibold text-amber-300">Executive Approvals Pending</h4>
                     <p class="text-xs text-amber-200/80">
-                        You have <span class="font-bold">{{ $data['pending_approvals_count'] }} expense / commission vouchers</span> awaiting authorized executive verification.
+                        You have <span class="font-bold">{{ $data['pending_approvals_count'] }} expense voucher(s)</span> awaiting authorized executive verification.
                     </p>
                 </div>
             </div>
@@ -19,10 +19,6 @@
                 <a href="{{ route('accounts.expenses.index', ['status' => 'pending']) }}"
                     class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-3 py-1.5 rounded-lg text-xs transition">
                     Review Expenses
-                </a>
-                <a href="{{ route('accounts.commissions.index', ['status' => 'pending']) }}"
-                    class="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 font-semibold px-3 py-1.5 rounded-lg text-xs transition">
-                    Review Commissions
                 </a>
             </div>
         </div>
@@ -58,13 +54,13 @@
             <p class="text-[11px] text-slate-500 mt-1">Departed abroad</p>
         </div>
 
-        <!-- Net Financial Margin -->
+        <!-- Company Operating Expenses -->
         <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 shadow-sm col-span-2 sm:col-span-1">
-            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Net Surplus</p>
-            <p class="text-2xl font-bold {{ $data['net_surplus'] >= 0 ? 'text-indigo-400' : 'text-rose-400' }} mt-2">
-                NPR {{ number_format($data['net_surplus'], 0) }}
+            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Approved Expenses</p>
+            <p class="text-2xl font-bold text-rose-400 mt-2">
+                NPR {{ number_format($data['total_expenses'], 0) }}
             </p>
-            <p class="text-[11px] text-slate-500 mt-1">Revenue minus expense</p>
+            <p class="text-[11px] text-slate-500 mt-1">Total operating cost</p>
         </div>
     </div>
 

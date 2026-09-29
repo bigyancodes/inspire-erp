@@ -2,11 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Candidate;
-use App\Models\CandidatePayment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
-use App\Models\ProCommission;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -19,45 +16,29 @@ class AccountsController extends Controller
     {
         $this->authorizeAccess();
 
-        // Financial KPIs
-        $totalRevenue = (float) CandidatePayment::valid()->sum('amount');
+        // Company Expense KPIs
         $totalExpenses = (float) Expense::approved()->sum('amount');
-        $netSurplus = $totalRevenue - $totalExpenses;
+        $thisMonthExpenses = (float) Expense::approved()
+            ->whereMonth('expense_date', now()->month)
+            ->whereYear('expense_date', now()->year)
+            ->sum('amount');
 
         $pendingExpensesCount = Expense::pending()->count();
         $pendingExpensesAmount = (float) Expense::pending()->sum('amount');
-
-        $pendingCommissionsCount = ProCommission::pending()->count();
-        $pendingCommissionsAmount = (float) ProCommission::pending()->sum('amount');
-        $approvedUnpaidCommissionsCount = ProCommission::approved()->count();
-        $approvedUnpaidCommissionsAmount = (float) ProCommission::approved()->sum('amount');
-
-        // Total candidate receivables calculation
-        $candidatesWithAgreed = Candidate::where('agreed_amount', '>', 0)->get();
-        $totalAgreed = (float) $candidatesWithAgreed->sum('agreed_amount');
-        $totalDiscount = (float) $candidatesWithAgreed->sum('discount_amount');
-        $netExpected = max(0, $totalAgreed - $totalDiscount);
-        $totalReceivableBalance = max(0, $netExpected - $totalRevenue);
-
-        // Recent Payments
-        $recentPayments = CandidatePayment::with(['candidate', 'receivedBy'])
-            ->latest('receipt_date')
-            ->latest('id')
-            ->limit(5)
-            ->get();
+        $rejectedExpensesCount = Expense::rejected()->count();
 
         // Pending Expenses needing review
-        $pendingExpenses = Expense::with(['category', 'recordedBy', 'candidate'])
+        $pendingExpenses = Expense::with(['category', 'recordedBy'])
             ->pending()
             ->latest()
             ->limit(5)
             ->get();
 
-        // Recent Expenses
-        $recentExpenses = Expense::with(['category', 'recordedBy'])
+        // Recent Approved Expenses
+        $recentExpenses = Expense::with(['category', 'recordedBy', 'approvedBy'])
             ->latest('expense_date')
             ->latest('id')
-            ->limit(5)
+            ->limit(8)
             ->get();
 
         // Expense category breakdown
@@ -68,18 +49,11 @@ class AccountsController extends Controller
             ->get();
 
         return view('accounts.index', compact(
-            'totalRevenue',
             'totalExpenses',
-            'netSurplus',
+            'thisMonthExpenses',
             'pendingExpensesCount',
             'pendingExpensesAmount',
-            'pendingCommissionsCount',
-            'pendingCommissionsAmount',
-            'approvedUnpaidCommissionsCount',
-            'approvedUnpaidCommissionsAmount',
-            'netExpected',
-            'totalReceivableBalance',
-            'recentPayments',
+            'rejectedExpensesCount',
             'pendingExpenses',
             'recentExpenses',
             'categoriesBreakdown'

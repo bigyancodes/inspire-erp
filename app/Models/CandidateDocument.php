@@ -99,6 +99,14 @@ class CandidateDocument extends Model
     }
 
     /**
+     * Alias for upload timestamp.
+     */
+    public function getUploadedAtAttribute(): mixed
+    {
+        return $this->created_at;
+    }
+
+    /**
      * Human-readable file size format.
      */
     public function getHumanFileSizeAttribute(): string

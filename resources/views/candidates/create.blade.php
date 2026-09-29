@@ -207,14 +207,16 @@
                         <div class="flex items-center space-x-2">
                             <span class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center text-xs font-bold">✓</span>
                             <h3 class="text-xs font-bold text-white uppercase tracking-wider">
-                                AI Classified Documents (<span x-text="dossierDocs.length"></span> Files Ready to File)
+                                <span x-text="dossierDocs.some(doc => doc.needs_review) ? 'Separated Documents Needing Review' : 'AI Classified Documents'"></span>
+                                (<span x-text="dossierDocs.length"></span> Files Ready to File)
                             </h3>
                         </div>
                         <span class="text-[11px] text-indigo-300">Will automatically file into Candidate Dossier upon Save</span>
                     </div>
 
-                    <div x-show="dossierDocs.some(doc => doc.needs_review)" x-cloak class="rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
-                        AI could not classify every page. Check each Filing Slot below before saving the candidate.
+                    <div x-show="dossierDocs.some(doc => doc.needs_review)" x-cloak class="rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                        <span x-text="scanWarning || 'AI could not classify every page. Check the Filing Slots and candidate details before saving.'"></span>
+                        <button type="button" x-show="lastDossierFiles.length > 0" @click="processDossierFiles(lastDossierFiles)" class="shrink-0 rounded border border-amber-500/50 px-2 py-1 font-semibold hover:bg-amber-900/40">Retry OCR</button>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
@@ -651,7 +653,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-300 mb-1">Province</label>
-                        <input type="text" name="province" value="{{ old('province', 'Bagmati') }}" placeholder="e.g. Bagmati, Koshi"
+                        <input type="text" name="province" value="{{ old('province') }}" placeholder="e.g. Bagmati, Koshi"
                             class="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
                     </div>
 
@@ -822,6 +824,7 @@
 
     {{-- Cleanly separated Alpine Component definition inside <script> so < and > never break HTML attributes --}}
     <script src="{{ asset('vendor/pdf-lib/pdf-lib.min.js') }}"></script>
+    <script src="{{ asset('js/smart-dossier-upload.js') }}"></script>
     <script>
         function registerCandidateRegistrationComponent() {
             if (typeof Alpine !== 'undefined') {
@@ -840,8 +843,10 @@
                 scannerState: 'idle',
                 scanProgress: 0,
                 scanMessage: '',
+                scanWarning: '',
                 dragOver: false,
                 dossierDocs: [],
+                lastDossierFiles: [],
                 sessionToken: '',
                 passportPreview: null,
                 hasUploadedDocument: false,
@@ -925,9 +930,11 @@
                     if (!rawFiles || rawFiles.length === 0) return;
 
                     const files = Array.from(rawFiles);
+                    this.lastDossierFiles = files;
                     this.scannerState = 'scanning';
                     this.scanProgress = 20;
                     this.scanMessage = `Uploading ${files.length} document(s) for Gemini Multimodal Analysis...`;
+                    this.scanWarning = '';
                     this.autoFilledFields = [];
 
                     // Progress pulse ticker while AI is analyzing
@@ -938,55 +945,10 @@
                     }, 1200);
 
                     try {
-                        const formData = new FormData();
-                        let pageCount = 0;
-
-                        for (const file of files) {
-                            if (!/\.pdf$/i.test(file.name)) {
-                                formData.append('files[]', file);
-                                pageCount++;
-                                continue;
-                            }
-
-                            if (!window.PDFLib) {
-                                throw new Error('PDF splitter could not load. Please refresh the page and try again.');
-                            }
-
-                            let sourcePdf;
-                            try {
-                                sourcePdf = await PDFLib.PDFDocument.load(await file.arrayBuffer());
-                            } catch (error) {
-                                throw new Error(`Could not open ${file.name}. Please use a readable, unprotected PDF.`);
-                            }
-                            const sourcePageCount = sourcePdf.getPageCount();
-                            if (pageCount + sourcePageCount > 15) {
-                                throw new Error('Please scan at most 15 pages at a time.');
-                            }
-                            if (sourcePageCount <= 1) {
-                                formData.append('files[]', file);
-                                pageCount++;
-                                continue;
-                            }
-
-                            formData.append('master_files[]', file);
-                            const baseName = file.name.replace(/\.pdf$/i, '');
-                            for (let pageIndex = 0; pageIndex < sourcePageCount; pageIndex++) {
-                                const pagePdf = await PDFLib.PDFDocument.create();
-                                const [page] = await pagePdf.copyPages(sourcePdf, [pageIndex]);
-                                pagePdf.addPage(page);
-                                const pageBytes = await pagePdf.save();
-                                const pageFile = new File([pageBytes], `${baseName} (Page ${pageIndex + 1}).pdf`, { type: 'application/pdf' });
-                                formData.append('files[]', pageFile);
-                                pageCount++;
-                            }
-                        }
-
-                        if (pageCount > 15 || pageCount + formData.getAll('master_files[]').length > 20) {
-                            throw new Error('Please scan fewer files or pages at a time.');
-                        }
+                        const formData = await window.prepareSmartDossierUpload(files);
 
                         this.scanProgress = 40;
-                        this.scanMessage = `Gemini 2.5 Flash reading all pages, classifying slots & extracting candidate data...`;
+                        this.scanMessage = 'Reading all pages, classifying slots and extracting candidate data...';
 
                         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
                         const response = await fetch('{{ route("candidates.smart-dossier-scan") }}', {
@@ -1006,11 +968,12 @@
 
                         if (data.success && data.documents && data.documents.length > 0) {
                             this.dossierDocs = data.documents;
+                            this.scanWarning = data.analysis_warning || '';
                             this.sessionToken = data.session_token;
                             this.scannerState = 'success';
                             this.scanProgress = 100;
                             this.scanMessage = data.documents.some(doc => doc.needs_review)
-                                ? `Separated ${data.documents.length} files. Review the highlighted filing slots before saving.`
+                                ? `Separated ${data.documents.length} files. Review the filing slots and candidate details before saving.`
                                 : `Successfully analyzed & separated ${data.documents.length} documents! Details auto-filled.`;
 
                             const passportDoc = data.documents.find(d => d.document_type_code === 'passport');
@@ -1404,8 +1367,10 @@
                     this.scannerState = 'idle';
                     this.scanProgress = 0;
                     this.scanMessage = '';
+                    this.scanWarning = '';
                     this.dragOver = false;
                     this.dossierDocs = [];
+                    this.lastDossierFiles = [];
                     this.sessionToken = '';
                     this.passportPreview = null;
                     this.extractedFields = {};

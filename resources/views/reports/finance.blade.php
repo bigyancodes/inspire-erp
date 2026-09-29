@@ -1,4 +1,4 @@
-<x-layouts.app title="Financial Revenue & Expense Audit Report — Inspire ERP">
+<x-layouts.app title="Agency Operating Expenses Audit Report — Inspire ERP">
     <div class="space-y-6 max-w-7xl mx-auto">
         <!-- Header -->
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -6,9 +6,9 @@
                 <div class="flex items-center space-x-2">
                     <a href="{{ route('reports.index') }}" class="text-xs text-slate-400 hover:text-white transition">&larr; Reports Hub</a>
                     <span class="text-xs text-slate-500">•</span>
-                    <span class="text-xs text-emerald-400 font-mono">Ledger &amp; Profitability</span>
+                    <span class="text-xs text-rose-400 font-mono">Disbursements &amp; Audit</span>
                 </div>
-                <h1 class="text-xl font-bold text-white tracking-tight mt-1">Financial Revenue, Expense &amp; Margin Audit Report</h1>
+                <h1 class="text-xl font-bold text-white tracking-tight mt-1">Agency Operational Expenses &amp; Outlays Audit Report</h1>
             </div>
 
             <div class="flex items-center space-x-2.5">
@@ -22,7 +22,7 @@
 
                 <a href="{{ route('reports.finance.print', request()->query()) }}" target="_blank"
                     class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center shadow-sm">
-                    <svg class="w-4 h-4 mr-1.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-4 h-4 mr-1.5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                     </svg>
                     Printable Statement
@@ -31,34 +31,23 @@
         </div>
 
         <!-- Summary KPIs -->
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-sm">
-                <p class="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">Gross Collections</p>
-                <p class="text-2xl font-bold text-white mt-2 font-mono">NPR {{ number_format($totalRevenue, 2) }}</p>
-                <p class="text-[11px] text-slate-500 mt-1">Realized candidate payments</p>
+                <p class="text-[11px] font-semibold text-rose-400 uppercase tracking-wider">Approved Expenditures</p>
+                <p class="text-2xl font-bold text-white mt-2 font-mono">NPR {{ number_format($totalExpenses, 2) }}</p>
+                <p class="text-[11px] text-slate-500 mt-1">{{ $totalExpenseCount }} audited voucher transactions</p>
             </div>
 
             <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-sm">
-                <p class="text-[11px] font-semibold text-rose-400 uppercase tracking-wider">Approved Expenses</p>
-                <p class="text-2xl font-bold text-rose-400 mt-2 font-mono">NPR {{ number_format($totalExpenses, 2) }}</p>
-                <p class="text-[11px] text-slate-500 mt-1">Operational &amp; candidate costs</p>
+                <p class="text-[11px] font-semibold text-amber-400 uppercase tracking-wider">Pending Audit Review</p>
+                <p class="text-2xl font-bold text-amber-400 mt-2 font-mono">NPR {{ number_format($pendingExpensesAmount, 2) }}</p>
+                <p class="text-[11px] text-slate-500 mt-1">{{ $pendingExpensesCount }} vouchers awaiting executive approval</p>
             </div>
 
             <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-sm">
-                <p class="text-[11px] font-semibold uppercase tracking-wider {{ $netSurplus >= 0 ? 'text-cyan-400' : 'text-rose-400' }}">Net Operating Surplus</p>
-                <p class="text-2xl font-bold mt-2 font-mono {{ $netSurplus >= 0 ? 'text-white' : 'text-rose-400' }}">
-                    NPR {{ number_format($netSurplus, 2) }}
-                </p>
-                @php
-                    $marginPct = $totalRevenue > 0 ? round(($netSurplus / $totalRevenue) * 100, 1) : 0;
-                @endphp
-                <p class="text-[11px] text-slate-400 mt-1">{{ $marginPct }}% net margin</p>
-            </div>
-
-            <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-sm">
-                <p class="text-[11px] font-semibold text-amber-400 uppercase tracking-wider">Receivables Due</p>
-                <p class="text-2xl font-bold text-amber-400 mt-2 font-mono">NPR {{ number_format($receivablesDue, 2) }}</p>
-                <p class="text-[11px] text-slate-500 mt-1">Outstanding candidate balances</p>
+                <p class="text-[11px] font-semibold text-purple-400 uppercase tracking-wider">Active Expense Heads</p>
+                <p class="text-2xl font-bold text-purple-400 mt-2 font-mono">{{ $categoryBreakdown->count() }}</p>
+                <p class="text-[11px] text-slate-500 mt-1">Operational disbursement categories</p>
             </div>
         </div>
 
@@ -104,37 +93,11 @@
             </form>
         </div>
 
-        <!-- Breakdown Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <!-- Collections by Fee Type -->
-            <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 shadow-sm">
-                <h3 class="text-xs font-bold text-white uppercase tracking-wider mb-3">Collections by Fee Classification</h3>
-                <div class="space-y-3">
-                    @forelse($feeTypeBreakdown as $fee)
-                        @php
-                            $pct = $totalRevenue > 0 ? round(($fee->total / $totalRevenue) * 100, 1) : 0;
-                        @endphp
-                        <div>
-                            <div class="flex justify-between text-xs mb-1">
-                                <span class="text-slate-300 font-medium">
-                                    {{ \App\Models\CandidatePayment::PAYMENT_TYPES[$fee->payment_type] ?? ucfirst(str_replace('_', ' ', $fee->payment_type)) }}
-                                    <span class="text-[10px] text-slate-500">({{ $fee->count }} receipts)</span>
-                                </span>
-                                <span class="font-mono text-emerald-400 font-semibold">NPR {{ number_format($fee->total, 2) }} ({{ $pct }}%)</span>
-                            </div>
-                            <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
-                                <div class="bg-emerald-500 h-1.5 rounded-full" style="width: {{ $pct }}%"></div>
-                            </div>
-                        </div>
-                    @empty
-                        <p class="text-xs text-slate-500 py-4 text-center">No fee collections recorded in this timeframe.</p>
-                    @endforelse
-                </div>
-            </div>
-
-            <!-- Expenses by Category -->
-            <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 shadow-sm">
-                <h3 class="text-xs font-bold text-white uppercase tracking-wider mb-3">Expenditures by Expense Category</h3>
+        <!-- Breakdown & Expense Ledger Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Left Column: Expenses by Category -->
+            <div class="lg:col-span-1 bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-sm space-y-4">
+                <h3 class="text-xs font-bold text-white uppercase tracking-wider border-b border-slate-800/80 pb-3">Expenditures by Category</h3>
                 <div class="space-y-3">
                     @forelse($categoryBreakdown as $cat)
                         @php
@@ -145,7 +108,6 @@
                             <div class="flex justify-between text-xs mb-1">
                                 <span class="text-slate-300 font-medium">
                                     {{ $cat->name }}
-                                    <span class="text-[10px] text-slate-500">({{ ucfirst($cat->applicable_to) }})</span>
                                 </span>
                                 <span class="font-mono text-rose-400 font-semibold">NPR {{ number_format($amt, 2) }} ({{ $pct }}%)</span>
                             </div>
@@ -158,23 +120,49 @@
                     @endforelse
                 </div>
             </div>
-        </div>
 
-        <!-- Collections by Payment Method Strip -->
-        <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 shadow-sm">
-            <h3 class="text-xs font-bold text-white uppercase tracking-wider mb-3">Collections by Payment Channel / Instrument</h3>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                @forelse($methodBreakdown as $method)
-                    <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
-                        <span class="text-[10px] text-slate-400 uppercase font-semibold block">
-                            {{ \App\Models\CandidatePayment::PAYMENT_METHODS[$method->payment_method] ?? ucfirst(str_replace('_', ' ', $method->payment_method)) }}
-                        </span>
-                        <span class="text-sm font-bold font-mono text-white block mt-1">NPR {{ number_format($method->total, 2) }}</span>
-                        <span class="text-[10px] text-slate-500 block mt-0.5">{{ $method->count }} transactions</span>
-                    </div>
-                @empty
-                    <p class="text-xs text-slate-500 col-span-4 py-2 text-center">No payment channels recorded.</p>
-                @endforelse
+            <!-- Right 2 Columns: Detailed Approved Expense Vouchers -->
+            <div class="lg:col-span-2 bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+                    <h3 class="text-xs font-bold text-white uppercase tracking-wider">Audited Expense Vouchers</h3>
+                    <span class="text-xs text-slate-400">Latest 50 records</span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-800">
+                            <tr>
+                                <th class="py-2">Voucher #</th>
+                                <th class="py-2">Title / Head</th>
+                                <th class="py-2">Payee</th>
+                                <th class="py-2">Date</th>
+                                <th class="py-2 text-right">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/60 text-slate-300">
+                            @forelse($expensesList as $exp)
+                                <tr class="hover:bg-slate-800/30">
+                                    <td class="py-2.5 font-mono text-indigo-400 font-semibold">
+                                        <a href="{{ route('accounts.expenses.show', $exp) }}" class="hover:underline">
+                                            {{ $exp->expense_number }}
+                                        </a>
+                                    </td>
+                                    <td class="py-2.5">
+                                        <p class="font-medium text-white">{{ $exp->title }}</p>
+                                        <p class="text-[10px] text-slate-400">{{ $exp->category?->name }}</p>
+                                    </td>
+                                    <td class="py-2.5 text-slate-300">{{ $exp->payee_name ?? '—' }}</td>
+                                    <td class="py-2.5 text-slate-400">{{ $exp->expense_date?->format('d M Y') }}</td>
+                                    <td class="py-2.5 text-right font-mono font-bold text-white">NPR {{ number_format($exp->amount, 2) }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5" class="py-6 text-center text-slate-500">No expense vouchers match the selected filter.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>

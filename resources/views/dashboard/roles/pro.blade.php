@@ -1,40 +1,20 @@
 <div class="space-y-6">
-    <!-- Commission Earning Banner -->
+    <!-- PRO Sourcing & Performance Banner -->
     <div class="bg-gradient-to-r from-slate-900 via-indigo-950/50 to-slate-900 border border-indigo-500/30 rounded-2xl p-5 shadow-lg shadow-indigo-500/5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-                <span class="text-[10px] uppercase font-bold text-indigo-400 tracking-wider">Referral Performance &amp; Compensation</span>
-                <h3 class="text-base font-bold text-white mt-1">PRO Referral Sourcing Portfolio</h3>
-                <p class="text-xs text-slate-400 mt-0.5">Real-time status of your referred candidates and earned referral commissions.</p>
+                <span class="text-[10px] uppercase font-bold text-indigo-400 tracking-wider">Candidate Recruitment &amp; Field Sourcing</span>
+                <h3 class="text-base font-bold text-white mt-1">PRO Field Sourcing Workstation</h3>
+                <p class="text-xs text-slate-400 mt-0.5">Real-time status of your referred candidates, interviews, and visa processing milestones.</p>
             </div>
             <div class="flex items-center space-x-3">
-                <a href="{{ route('accounts.commissions.index') }}"
+                <a href="{{ route('candidates.create') }}"
                     class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs font-semibold transition flex items-center shadow-md shadow-indigo-600/20">
                     <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
                     </svg>
-                    My Commissions Ledger &rarr;
+                    Register New Candidate
                 </a>
-            </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-indigo-500/20 text-xs">
-            <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Total Entitlement Earned</span>
-                <p class="text-lg font-bold text-white font-mono mt-1">NPR {{ number_format($data['commissions_earned'], 2) }}</p>
-                <span class="text-[10px] text-slate-500">Approved &amp; Paid commissions</span>
-            </div>
-
-            <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-                <span class="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">Disbursed / Paid</span>
-                <p class="text-lg font-bold text-emerald-400 font-mono mt-1">NPR {{ number_format($data['commissions_paid'], 2) }}</p>
-                <span class="text-[10px] text-slate-500">Transferred to your account</span>
-            </div>
-
-            <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-                <span class="text-[10px] uppercase font-bold text-amber-400 tracking-wider block">Pending Approval</span>
-                <p class="text-lg font-bold text-amber-400 font-mono mt-1">NPR {{ number_format($data['commissions_pending'], 2) }}</p>
-                <span class="text-[10px] text-slate-500">Awaiting management audit</span>
             </div>
         </div>
     </div>
@@ -102,38 +82,44 @@
                         </div>
                     </div>
                 @empty
-                    <p class="text-xs text-slate-500 py-6 text-center">You have no assigned candidates yet.</p>
+                    <p class="text-xs text-slate-500 py-6 text-center">No candidates assigned to your PRO profile yet.</p>
                 @endforelse
             </div>
         </div>
 
-        <!-- Open Demands to Target Sourcing -->
+        <!-- Open Demands & Targets -->
         <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-sm">
             <div class="flex items-center justify-between mb-4">
-                <h3 class="text-sm font-bold text-white tracking-wide">Target Quotas &amp; Active Demands</h3>
-                <a href="{{ route('lots.search') }}" class="text-xs text-emerald-400 hover:underline">Search All Lots &rarr;</a>
+                <h3 class="text-sm font-bold text-white tracking-wide">Active Demands to Source For</h3>
+                <a href="{{ route('demands.index') }}" class="text-xs text-emerald-400 hover:underline">Browse All &rarr;</a>
             </div>
 
             <div class="divide-y divide-slate-800/80">
                 @forelse($data['open_demands'] as $demand)
-                    <div class="py-3 space-y-1.5 first:pt-0 last:pb-0">
-                        <div class="flex items-center justify-between">
+                    <div class="py-3 flex items-center justify-between gap-3 first:pt-0 last:pb-0">
+                        <div>
                             <div class="flex items-center space-x-2">
-                                <span class="font-mono text-xs font-bold text-emerald-400">Lot #{{ $demand->lot_number }}</span>
-                                <span class="text-xs font-bold text-white">{{ $demand->company?->name }}</span>
+                                <span class="text-xs font-bold text-white">{{ $demand->title }}</span>
+                                <span class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">Lot #{{ $demand->lot_number }}</span>
                             </div>
-                            <span class="text-[11px] text-slate-400 font-mono">{{ $demand->total_quota }} Quota</span>
+                            <p class="text-[11px] text-slate-400 mt-0.5">
+                                {{ $demand->company?->name }} • {{ $demand->country?->name ?? 'Overseas' }}
+                            </p>
+                            <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                                @foreach($demand->demandJobs as $job)
+                                    <span class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">{{ $job->job_title }} ({{ $job->quota }})</span>
+                                @endforeach
+                            </div>
                         </div>
-                        <div class="flex flex-wrap gap-1.5 pt-1">
-                            @foreach($demand->demandJobs->take(3) as $job)
-                                <span class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded">
-                                    {{ $job->job_title }} ({{ $job->currency }} {{ number_format($job->basic_salary) }})
-                                </span>
-                            @endforeach
+                        <div class="text-right shrink-0">
+                            <span class="text-xs font-mono font-bold text-white">{{ $demand->total_quota }} Target</span>
+                            <a href="{{ route('demands.show', $demand) }}" class="text-[11px] text-slate-400 hover:text-white block mt-1">
+                                View Lot &rarr;
+                            </a>
                         </div>
                     </div>
                 @empty
-                    <p class="text-xs text-slate-500 py-6 text-center">No active demands open for sourcing.</p>
+                    <p class="text-xs text-slate-500 py-6 text-center">No active demands open at this time.</p>
                 @endforelse
             </div>
         </div>

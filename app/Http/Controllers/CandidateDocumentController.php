@@ -280,15 +280,39 @@ class CandidateDocumentController extends Controller
     {
         $this->authorizeUpload();
 
-        $request->validate([
+        $validated = $request->validate([
             'dossier_documents' => ['required', 'array', 'min:1'],
             'dossier_documents.*.temp_id' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]+\.(?:pdf|jpe?g|png|webp)$/i'],
             'dossier_documents.*.session_token' => ['required', 'string', 'regex:/^[A-Za-z0-9-]+$/'],
             'dossier_documents.*.document_type_id' => ['required', 'exists:document_types,id'],
+            'candidate_fields' => ['sometimes', 'array:first_name,middle_name,last_name,passport_number,date_of_birth,gender,passport_issue_date,passport_expiry_date,passport_issue_place,phone,email,district,province,address,medical_status,experience_details'],
+            'candidate_fields.first_name' => ['nullable', 'string', 'max:100'],
+            'candidate_fields.middle_name' => ['nullable', 'string', 'max:100'],
+            'candidate_fields.last_name' => ['nullable', 'string', 'max:100'],
+            'candidate_fields.passport_number' => ['nullable', 'string', 'max:30'],
+            'candidate_fields.date_of_birth' => ['nullable', 'date'],
+            'candidate_fields.gender' => ['nullable', 'in:male,female,other'],
+            'candidate_fields.passport_issue_date' => ['nullable', 'date'],
+            'candidate_fields.passport_expiry_date' => ['nullable', 'date'],
+            'candidate_fields.passport_issue_place' => ['nullable', 'string', 'max:100'],
+            'candidate_fields.phone' => ['nullable', 'string', 'max:30'],
+            'candidate_fields.email' => ['nullable', 'email', 'max:150'],
+            'candidate_fields.district' => ['nullable', 'string', 'max:100'],
+            'candidate_fields.province' => ['nullable', 'string', 'max:100'],
+            'candidate_fields.address' => ['nullable', 'string', 'max:500'],
+            'candidate_fields.medical_status' => ['nullable', 'in:pending,fit,unfit'],
+            'candidate_fields.experience_details' => ['nullable', 'string', 'max:1000'],
         ]);
+
+        $candidateFields = $validated['candidate_fields'] ?? [];
+        if (! empty($candidateFields['passport_number']) && $candidate->passport_number
+            && strcasecmp($candidateFields['passport_number'], $candidate->passport_number) !== 0) {
+            return back()->withErrors(['candidate_fields.passport_number' => 'The scanned passport belongs to a different candidate.'])->withInput();
+        }
 
         $filedCount = 0;
         $sessionToken = null;
+        $nextVersionByType = [];
 
         foreach ($request->input('dossier_documents') as $docIndex => $docData) {
             $tempId = $docData['temp_id'];
@@ -304,13 +328,9 @@ class CandidateDocumentController extends Controller
 
             $docType = DocumentType::findOrFail($docTypeId);
 
-            // Version handling if document of this type already exists
-            $existingDoc = CandidateDocument::where('candidate_id', $candidate->id)
-                ->where('document_type_id', $docType->id)
-                ->where('is_current', true)
-                ->first();
-
-            $version = $existingDoc ? ((int) $existingDoc->version + 1) : 1;
+            $version = $nextVersionByType[$docType->id]
+                ?? ((int) CandidateDocument::where('candidate_id', $candidate->id)
+                    ->where('document_type_id', $docType->id)->max('version') + 1);
 
             $ext = strtolower(pathinfo($tempId, PATHINFO_EXTENSION) ?: 'pdf');
             $safeTypeSlug = Str::slug($docType->code ?: $docType->name);
@@ -323,9 +343,13 @@ class CandidateDocumentController extends Controller
                 continue;
             }
 
-            if ($existingDoc) {
-                $existingDoc->update(['is_current' => false]);
+            if (! isset($nextVersionByType[$docType->id])) {
+                CandidateDocument::where('candidate_id', $candidate->id)
+                    ->where('document_type_id', $docType->id)
+                    ->where('is_current', true)
+                    ->update(['is_current' => false]);
             }
+            $nextVersionByType[$docType->id] = $version + 1;
 
             $fileSize = Storage::disk('local')->size($targetPath);
             $mimeType = Storage::disk('local')->mimeType($targetPath) ?: 'application/octet-stream';
@@ -347,6 +371,16 @@ class CandidateDocumentController extends Controller
             ]);
 
             $filedCount++;
+        }
+
+        if ($filedCount > 0) {
+            foreach ($candidateFields as $field => $value) {
+                if ($value !== null && $value !== '' && ($candidate->{$field} === null || $candidate->{$field} === ''
+                    || ($field === 'medical_status' && $candidate->{$field} === Candidate::MEDICAL_PENDING))) {
+                    $candidate->{$field} = $value;
+                }
+            }
+            $candidate->save();
         }
 
         if (! empty($sessionToken)) {

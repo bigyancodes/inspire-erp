@@ -149,8 +149,8 @@
                             <span class="text-[10px] uppercase font-bold text-indigo-400">Candidate Direct Cost</span>
                             <p class="font-bold text-white">{{ $expense->candidate->full_name }}</p>
                             <p class="text-slate-400 font-mono">{{ $expense->candidate->candidate_code }}</p>
-                            <a href="{{ route('candidates.ledger.show', $expense->candidate) }}" class="text-[11px] text-indigo-400 hover:underline block pt-2">
-                                Candidate Statement &rarr;
+                            <a href="{{ route('candidates.show', $expense->candidate) }}" class="text-[11px] text-indigo-400 hover:underline block pt-2">
+                                Candidate Dossier &rarr;
                             </a>
                         </div>
                     @elseif($expense->demand)

@@ -7,7 +7,6 @@ use App\Models\CandidatePayment;
 use App\Models\Demand;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
-use App\Models\ProCommission;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -101,7 +100,7 @@ class AccountsSeeder extends Seeder
             ['name' => 'Air Ticket Fare', 'code' => 'EXP-TICKET', 'applicable_to' => ExpenseCategory::APPLICABLE_CANDIDATE],
             ['name' => 'Office Rent & Overhead', 'code' => 'EXP-RENT', 'applicable_to' => ExpenseCategory::APPLICABLE_AGENCY],
             ['name' => 'Newspaper & Digital Advertisement', 'code' => 'EXP-ADV', 'applicable_to' => ExpenseCategory::APPLICABLE_AGENCY],
-            ['name' => 'Agent / PRO Commission', 'code' => 'EXP-PRO-COMMISSION', 'applicable_to' => ExpenseCategory::APPLICABLE_AGENCY],
+            ['name' => 'Field Sourcing & Liaison Allowance', 'code' => 'EXP-FIELD-OPS', 'applicable_to' => ExpenseCategory::APPLICABLE_AGENCY],
         ];
 
         $categoryModels = [];
@@ -189,67 +188,23 @@ class AccountsSeeder extends Seeder
             'notes' => 'Rejected furniture upgrade requisition',
         ]);
 
-        // 4. Seed PRO Commissions
-        if ($proUser && $candidates->count() > 1) {
-            $cand1 = $candidates[0];
-            $cand2 = $candidates[1];
-            $commissionCounter = 1;
-
-            // Paid commission
-            $paidCommissionExpense = Expense::create([
+        // 4. Seed Field Sourcing Allowance
+        if ($proUser) {
+            Expense::create([
                 'expense_number' => 'EXP-2026-'.str_pad((string) ($expenseCounter++), 4, '0', STR_PAD_LEFT),
-                'expense_category_id' => $categoryModels['EXP-PRO-COMMISSION']->id,
-                'candidate_id' => $cand1->id,
-                'title' => 'PRO Commission Payout - '.$proUser->name.' ('.$cand1->full_name.')',
+                'expense_category_id' => $categoryModels['EXP-FIELD-OPS']->id,
+                'title' => 'Field Sourcing & Out-station Travel Allowance - '.$proUser->name,
                 'amount' => 12000.00,
                 'expense_date' => now()->subDays(4),
                 'payee_name' => $proUser->name,
                 'payment_method' => Expense::METHOD_BANK_TRANSFER,
-                'reference_no' => 'COM-DISBURSE-01',
+                'reference_no' => 'FLD-ALLOW-01',
                 'approval_status' => Expense::STATUS_APPROVED,
                 'recorded_by' => $accountUser->id,
                 'approved_by' => $headUser?->id,
                 'approved_at' => now()->subDays(4),
-                'notes' => 'Referral commission payout for candidate '.$cand1->candidate_code,
+                'notes' => 'Candidate sourcing travel and district field coordination reimbursement',
             ]);
-
-            ProCommission::create([
-                'commission_number' => 'COM-2026-'.str_pad((string) ($commissionCounter++), 4, '0', STR_PAD_LEFT),
-                'pro_id' => $proUser->id,
-                'candidate_id' => $cand1->id,
-                'amount' => 12000.00,
-                'status' => ProCommission::STATUS_PAID,
-                'approved_by' => $headUser?->id,
-                'approved_at' => now()->subDays(5),
-                'paid_by' => $accountUser->id,
-                'paid_at' => now()->subDays(4),
-                'expense_id' => $paidCommissionExpense->id,
-                'remarks' => 'Candidate visa endorsed and departure scheduled',
-            ]);
-
-            // Approved (Awaiting payout) commission
-            ProCommission::create([
-                'commission_number' => 'COM-2026-'.str_pad((string) ($commissionCounter++), 4, '0', STR_PAD_LEFT),
-                'pro_id' => $proUser->id,
-                'candidate_id' => $cand2->id,
-                'amount' => 10000.00,
-                'status' => ProCommission::STATUS_APPROVED,
-                'approved_by' => $headUser?->id,
-                'approved_at' => now()->subDays(1),
-                'remarks' => 'Candidate selected in trade interview',
-            ]);
-
-            // Pending commission
-            if ($candidates->count() > 2) {
-                ProCommission::create([
-                    'commission_number' => 'COM-2026-'.str_pad((string) ($commissionCounter++), 4, '0', STR_PAD_LEFT),
-                    'pro_id' => $proUser->id,
-                    'candidate_id' => $candidates[2]->id,
-                    'amount' => 8000.00,
-                    'status' => ProCommission::STATUS_PENDING,
-                    'remarks' => 'Referral entry awaiting medical clearance',
-                ]);
-            }
         }
     }
 }

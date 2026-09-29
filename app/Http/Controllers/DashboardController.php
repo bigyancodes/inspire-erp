@@ -4,12 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Candidate;
 use App\Models\CandidateDocument;
-use App\Models\CandidatePayment;
 use App\Models\CandidateProcessing;
 use App\Models\Demand;
 use App\Models\Expense;
 use App\Models\PassportMovement;
-use App\Models\ProCommission;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -44,7 +42,7 @@ class DashboardController extends Controller
             'registered_today' => Candidate::whereDate('created_at', today())->count(),
             'total_candidates' => Candidate::count(),
             'pending_medicals' => Candidate::where('medical_status', Candidate::MEDICAL_PENDING)->count(),
-            'payments_today' => (float) CandidatePayment::valid()->whereDate('receipt_date', today())->sum('amount'),
+            'in_process_candidates' => Candidate::whereIn('status', [Candidate::STATUS_SHORTLISTED, Candidate::STATUS_INTERVIEW, Candidate::STATUS_SELECTED])->count(),
             'recent_candidates' => Candidate::with(['demand.company', 'demandJob', 'pro'])
                 ->latest()
                 ->limit(6)
@@ -69,15 +67,6 @@ class DashboardController extends Controller
             'my_selected_count' => (clone $myCandidates)->where('status', Candidate::STATUS_SELECTED)->count(),
             'my_visa_count' => (clone $myCandidates)->whereIn('status', [Candidate::STATUS_VISA_APPLIED, Candidate::STATUS_VISA_RECEIVED])->count(),
             'my_deployed_count' => (clone $myCandidates)->where('status', Candidate::STATUS_DEPLOYED)->count(),
-            'commissions_earned' => (float) ProCommission::where('pro_id', $user->id)
-                ->whereIn('status', [ProCommission::STATUS_APPROVED, ProCommission::STATUS_PAID])
-                ->sum('amount'),
-            'commissions_paid' => (float) ProCommission::where('pro_id', $user->id)
-                ->where('status', ProCommission::STATUS_PAID)
-                ->sum('amount'),
-            'commissions_pending' => (float) ProCommission::where('pro_id', $user->id)
-                ->where('status', ProCommission::STATUS_PENDING)
-                ->sum('amount'),
             'recent_candidates' => Candidate::where('pro_id', $user->id)
                 ->with(['demand.company', 'demandJob'])
                 ->latest()
@@ -122,7 +111,7 @@ class DashboardController extends Controller
             'priority_queue' => CandidateDocument::with(['candidate', 'documentType', 'uploader'])
                 ->where('is_current', true)
                 ->where('verification_status', 'pending')
-                ->latest('uploaded_at')
+                ->latest('created_at')
                 ->limit(5)
                 ->get(),
         ];
@@ -133,38 +122,25 @@ class DashboardController extends Controller
      */
     protected function getAccountData(): array
     {
-        $totalRevenue = (float) CandidatePayment::valid()->sum('amount');
-        $monthRevenue = (float) CandidatePayment::valid()
-            ->whereMonth('receipt_date', now()->month)
-            ->whereYear('receipt_date', now()->year)
-            ->sum('amount');
         $totalExpenses = (float) Expense::approved()->sum('amount');
-        $netSurplus = $totalRevenue - $totalExpenses;
-
-        $candidatesWithAgreed = Candidate::where('agreed_amount', '>', 0)->get();
-        $totalAgreed = (float) $candidatesWithAgreed->sum('agreed_amount');
-        $totalDiscount = (float) $candidatesWithAgreed->sum('discount_amount');
-        $netExpected = max(0, $totalAgreed - $totalDiscount);
-        $totalReceivableDue = max(0, $netExpected - $totalRevenue);
+        $monthExpenses = (float) Expense::approved()
+            ->whereMonth('expense_date', now()->month)
+            ->whereYear('expense_date', now()->year)
+            ->sum('amount');
 
         return [
-            'total_revenue' => $totalRevenue,
-            'month_revenue' => $monthRevenue,
             'total_expenses' => $totalExpenses,
-            'net_surplus' => $netSurplus,
-            'receivables_due' => $totalReceivableDue,
+            'month_expenses' => $monthExpenses,
             'pending_expenses_count' => Expense::pending()->count(),
             'pending_expenses_amount' => (float) Expense::pending()->sum('amount'),
-            'pending_commissions_count' => ProCommission::pending()->count(),
-            'pending_commissions_amount' => (float) ProCommission::pending()->sum('amount'),
-            'recent_payments' => CandidatePayment::with(['candidate', 'receivedBy'])
-                ->latest('receipt_date')
-                ->limit(5)
+            'recent_expenses' => Expense::with(['category', 'recordedBy', 'approvedBy'])
+                ->latest('expense_date')
+                ->limit(6)
                 ->get(),
             'pending_expense_vouchers' => Expense::with(['category', 'recordedBy'])
                 ->pending()
                 ->latest()
-                ->limit(5)
+                ->limit(6)
                 ->get(),
         ];
     }
@@ -188,12 +164,9 @@ class DashboardController extends Controller
         $remainingQuota = max(0, $totalQuotaRequired - $totalQuotaFulfilled);
         $quotaFulfillmentPercent = $totalQuotaRequired > 0 ? (int) round(($totalQuotaFulfilled / $totalQuotaRequired) * 100) : 0;
 
-        // Finance executive stats
-        $totalRevenue = (float) CandidatePayment::valid()->sum('amount');
+        // Finance executive stats (Operating costs)
         $totalExpenses = (float) Expense::approved()->sum('amount');
-        $netSurplus = $totalRevenue - $totalExpenses;
-
-        $pendingApprovalsCount = Expense::pending()->count() + ProCommission::pending()->count();
+        $pendingApprovalsCount = Expense::pending()->count();
 
         // PRO Leaderboard (Top 5 PROs)
         $proLeaderboard = User::where('role', User::ROLE_PRO)
@@ -228,9 +201,7 @@ class DashboardController extends Controller
             'total_quota_fulfilled' => $totalQuotaFulfilled,
             'remaining_quota' => $remainingQuota,
             'quota_fulfillment_percent' => $quotaFulfillmentPercent,
-            'total_revenue' => $totalRevenue,
             'total_expenses' => $totalExpenses,
-            'net_surplus' => $netSurplus,
             'pending_approvals_count' => $pendingApprovalsCount,
             'pro_leaderboard' => $proLeaderboard,
             'demands_snapshot' => $demandsSnapshot,

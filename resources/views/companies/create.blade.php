@@ -149,9 +149,9 @@
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-medium text-slate-300 mb-1">Internal Notes & Payment Terms</label>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Internal Notes & Agreement Terms</label>
                             <textarea name="notes" rows="3"
-                                placeholder="Payment terms, recruitment commission agreement, past deployment performance..."
+                                placeholder="Service agreement terms, visa processing quotas, past deployment performance..."
                                 class="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500">{{ old('notes') }}</textarea>
                         </div>
                     </div>

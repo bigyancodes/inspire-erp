@@ -14,6 +14,8 @@ class PassportOcrController extends Controller
 {
     protected ?string $lastError = null;
 
+    protected ?string $lastDossierError = null;
+
     /**
      * Process a passport image through Google Cloud Vision API
      * and extract structured MRZ data.
@@ -740,12 +742,16 @@ PROMPT;
     {
         @set_time_limit(180);
         @ini_set('max_execution_time', '180');
+        $this->lastDossierError = null;
 
         $request->validate([
             'files' => ['required', 'array', 'min:1', 'max:15'],
             'files.*' => ['required', 'file', 'max:15360', 'mimes:pdf,jpg,jpeg,png,webp'],
             'master_files' => ['sometimes', 'array', 'max:15'],
             'master_files.*' => ['required', 'file', 'max:15360', 'mimes:pdf'],
+            'page_sources' => ['sometimes', 'array', 'max:15'],
+            'page_sources.*.master_index' => ['required', 'integer', 'min:0'],
+            'page_sources.*.page_number' => ['required', 'integer', 'min:1', 'max:15'],
         ]);
 
         $uploadedFiles = $request->file('files');
@@ -791,13 +797,19 @@ PROMPT;
         // 2. Classify each complete PDF once, then assign its page results to the split files.
         $classifications = [];
         if (! empty($geminiKey)) {
-            foreach ($request->file('master_files', []) as $masterFile) {
+            $pageSources = $request->input('page_sources', []);
+            foreach ($request->file('master_files', []) as $masterIndex => $masterFile) {
                 $masterName = $masterFile->getClientOriginalName();
                 $masterBase = pathinfo($masterName, PATHINFO_FILENAME);
                 $pageIndexes = [];
 
                 foreach ($filesMetadata as $index => $meta) {
-                    if (preg_match('/^'.preg_quote($masterBase, '/').' \(Page ([1-9][0-9]*)\)\.pdf$/i', $meta['orig_name'], $matches)) {
+                    if (array_key_exists($index, $pageSources)) {
+                        $source = $pageSources[$index];
+                        if ((int) ($source['master_index'] ?? -1) === $masterIndex && $meta['is_pdf']) {
+                            $pageIndexes[(int) $source['page_number']] = $index;
+                        }
+                    } elseif (empty($pageSources) && preg_match('/^'.preg_quote($masterBase, '/').' \(Page ([1-9][0-9]*)\)\.pdf$/i', $meta['orig_name'], $matches)) {
                         $pageIndexes[(int) $matches[1]] = $index;
                     }
                 }
@@ -831,12 +843,17 @@ PROMPT;
                         continue;
                     }
 
+                    $candidateDetails = is_array($masterClassification['candidate_details'] ?? null)
+                        ? $masterClassification['candidate_details']
+                        : [];
+                    unset($candidateDetails['phone'], $candidateDetails['email']);
+
                     $classifications[$pageIndexes[$pageNumber]] = [
                         'document_type' => $page['document_type'] ?? 'other',
                         'summary' => $page['summary'] ?? null,
                         'expiry_date' => $page['expiry_date'] ?? null,
                         'status' => $page['status'] ?? null,
-                        'candidate_details' => $masterClassification['candidate_details'] ?? [],
+                        'candidate_details' => $candidateDetails,
                         'pages' => [$page],
                     ];
                 }
@@ -844,6 +861,8 @@ PROMPT;
 
             $unclassifiedFiles = array_diff_key($filesMetadata, $classifications);
             $classifications += $this->classifyDocumentsParallelWithGemini($unclassifiedFiles, $geminiKey);
+        } else {
+            $this->lastDossierError = 'AI OCR is not configured. Select each Filing Slot and enter candidate details manually.';
         }
 
         // 3. Process each document's pages and candidate details
@@ -911,6 +930,8 @@ PROMPT;
                 'gender', 'passport_issue_date', 'passport_expiry_date', 'passport_issue_place',
                 'district', 'province', 'address',
             ];
+            $contactSource = $detectedCode === 'passport'
+                || ($detectedCode === 'other' && preg_match('/\b(cv|curriculum vitae|resume|résumé|bio.?data)\b/i', (string) ($singlePage['summary'] ?? $classification['summary'] ?? '')));
 
             foreach ($detailSources as $details) {
                 if (! is_array($details)) {
@@ -918,6 +939,10 @@ PROMPT;
                 }
 
                 foreach ($details as $field => $val) {
+                    if (in_array($field, ['phone', 'email'], true) && ! $contactSource) {
+                        continue;
+                    }
+
                     if (! empty($val) && is_string($val) && trim($val) !== '') {
                         $val = trim($val);
                         if (in_array($field, ['first_name', 'middle_name', 'last_name', 'passport_issue_place', 'district', 'province'])) {
@@ -992,6 +1017,9 @@ PROMPT;
             'session_token' => $sessionToken,
             'candidate_fields' => $mergedCandidateFields,
             'documents' => $classifiedDocuments,
+            'analysis_warning' => collect($classifiedDocuments)->contains(fn (array $document) => ! empty($document['needs_review']))
+                ? ($this->lastDossierError ?? 'Some pages could not be classified. Check their Filing Slots and candidate details before saving.')
+                : null,
         ]);
     }
 
@@ -1156,6 +1184,7 @@ Possible Document Types:
 - address (Full address / Municipality / Ward)
 - phone (Phone / Mobile number if found)
 - email (Email address if found)
+- Only use the candidate's personal phone or email when clearly shown on a candidate CV, bio-data, or passport page. Never use contact details belonging to a medical center, police office, employer, school, or other issuing institution.
 - medical_status (fit, unfit, or pending - from medical fitness page)
 - expiry_date (For medical reports, driving license, police report, or passport: YYYY-MM-DD)
 - trade_title (e.g. Mason, Electrician, Plumber, Welder, Driver, Security Guard)
@@ -1227,7 +1256,8 @@ PROMPT;
     private function classifyDocumentWithGemini(string $fileData, string $mimeType, string $apiKey, string $fileName): ?array
     {
         $prompt = $this->buildClassificationPrompt($fileName);
-        $models = ['gemini-2.5-flash', 'gemini-flash-latest'];
+        $models = ['gemini-2.5-flash', 'gemini-3.1-flash-lite'];
+        $failureReason = null;
 
         foreach ($models as $model) {
             try {
@@ -1281,11 +1311,18 @@ PROMPT;
                     }
                 } elseif ($statusCode === 429) {
                     Log::warning('Gemini dossier classification rate limited', ['model' => $model]);
+                    $failureReason = 'Gemini has reached its request limit. Try OCR again later, or select each Filing Slot and enter candidate details manually.';
+                } else {
+                    Log::warning('Gemini dossier classification failed', ['model' => $model, 'status' => $statusCode]);
+                    $failureReason ??= 'AI OCR is temporarily unavailable. Try OCR again later, or select each Filing Slot and enter candidate details manually.';
                 }
             } catch (\Throwable $e) {
                 Log::warning("Gemini dossier scan failed on {$model}", ['error' => $e->getMessage()]);
+                $failureReason ??= 'AI OCR is temporarily unavailable. Try OCR again later, or select each Filing Slot and enter candidate details manually.';
             }
         }
+
+        $this->lastDossierError ??= $failureReason ?? 'AI OCR is temporarily unavailable. Try OCR again later, or select each Filing Slot and enter candidate details manually.';
 
         return null;
     }

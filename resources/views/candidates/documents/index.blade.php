@@ -1,7 +1,7 @@
 <x-layouts.app title="Document Checklist & Files — {{ $candidate->full_name }} ({{ $candidate->candidate_code }})">
     <div class="space-y-6 max-w-7xl mx-auto"
         x-data="{
-            uploadModal: {{ $errors->any() ? 'true' : 'false' }},
+            uploadModal: {{ ($errors->has('document_type_id') || $errors->has('document_file') || $errors->has('expiry_date') || $errors->has('notes')) ? 'true' : 'false' }},
             rejectModal: false,
             rejectDocId: null,
             rejectDocName: '',
@@ -9,6 +9,24 @@
             previewModal: false,
             previewUrl: '',
             previewTitle: '',
+            dossierModal: false,
+            dossierScanning: false,
+            dossierError: '',
+            dossierWarning: '',
+            dossierDocs: [],
+            dossierFields: {},
+            async scanDossier(event) {
+                await window.scanCandidateVaultDossier(this, event);
+            },
+            async handleManualDocumentFile(event) {
+                const file = event.target.files?.[0];
+                if (file && /\.pdf$/i.test(file.name)) {
+                    this.uploadModal = false;
+                    this.dossierModal = true;
+                    await this.scanDossier({ target: { files: [file] } });
+                    event.target.value = '';
+                }
+            },
 
             openUpload(typeId = '') {
                 this.selectedTypeId = typeId ? String(typeId) : '';
@@ -56,6 +74,10 @@
 
             <div class="flex items-center space-x-2">
                 @if(auth()->user()->hasRole(['superuser', 'head', 'documentation', 'pro', 'reception']))
+                <button type="button" @click="dossierModal = true"
+                    class="inline-flex items-center px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white transition">
+                    Scan Mixed PDF
+                </button>
                 <button type="button" @click="openUpload('')"
                     class="inline-flex items-center px-4 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition">
                     <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -66,6 +88,10 @@
                 @endif
             </div>
         </div>
+
+        @if($errors->has('candidate_fields.*') || $errors->has('dossier_documents.*'))
+            <p class="rounded-xl border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-200">{{ $errors->first() }}</p>
+        @endif
 
         <!-- Document Compliance Checklist Summary Card -->
         <div class="bg-gradient-to-r from-slate-900 via-slate-900/90 to-indigo-950/40 border border-slate-800/90 rounded-2xl p-6 shadow-xl">
@@ -372,6 +398,63 @@
         </div>
         @endif
 
+        <!-- Mixed dossier scan and review -->
+        <div x-show="dossierModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-4" @click.away="dossierModal = false">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h3 class="text-sm font-bold text-white">Scan and file a mixed PDF</h3>
+                    <button type="button" @click="dossierModal = false" class="text-slate-400 hover:text-white">✕</button>
+                </div>
+                <p class="text-xs text-slate-300">Each page will be saved separately. The complete original PDF will also be kept. Review the filing slots before saving.</p>
+                <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" multiple @change="scanDossier($event)"
+                    class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300">
+                <p x-show="dossierScanning" class="text-xs text-indigo-300">Separating pages and reading candidate details...</p>
+                <p x-show="dossierError" x-text="dossierError" class="text-xs text-rose-300"></p>
+                <p x-show="dossierWarning" x-text="dossierWarning" class="text-xs text-amber-300"></p>
+                <form x-show="dossierDocs.length > 0" method="POST" action="{{ route('candidates.documents.batch-store', $candidate) }}" class="space-y-4">
+                    @csrf
+                    <div class="max-h-72 overflow-y-auto space-y-2">
+                        <template x-for="(doc, index) in dossierDocs" :key="doc.id">
+                            <div class="rounded-lg border border-slate-700 p-3 grid sm:grid-cols-2 gap-2 text-xs">
+                                <div>
+                                    <div class="font-semibold text-white break-all" x-text="doc.original_name"></div>
+                                    <div class="text-slate-400" x-text="doc.summary"></div>
+                                    <div x-show="doc.needs_review" class="text-amber-300">Check this filing slot</div>
+                                </div>
+                                <div>
+                                    <select x-model="doc.document_type_id" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-white">
+                                        @foreach($activeTypes as $type)
+                                            <option value="{{ $type->id }}">{{ $type->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    <input type="date" x-model="doc.expiry_date" class="mt-2 w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-white">
+                                </div>
+                                <input type="hidden" :name="`dossier_documents[${index}][temp_id]`" :value="doc.temp_id">
+                                <input type="hidden" :name="`dossier_documents[${index}][session_token]`" :value="doc.session_token">
+                                <input type="hidden" :name="`dossier_documents[${index}][document_type_id]`" :value="doc.document_type_id">
+                                <input type="hidden" :name="`dossier_documents[${index}][original_name]`" :value="doc.original_name">
+                                <input type="hidden" :name="`dossier_documents[${index}][expiry_date]`" :value="doc.expiry_date || ''">
+                            </div>
+                        </template>
+                    </div>
+                    <div x-show="Object.keys(dossierFields).length > 0" class="text-xs text-slate-300">
+                        <div class="font-semibold text-white mb-1">Extracted candidate details (empty profile fields will be filled)</div>
+                        <div class="flex flex-wrap gap-2">
+                            <template x-for="field in Object.keys(dossierFields)" :key="field">
+                                <span class="bg-slate-800 rounded px-2 py-1" x-text="`${field.replaceAll('_', ' ')}: ${dossierFields[field]}`"></span>
+                            </template>
+                        </div>
+                        <template x-for="field in Object.keys(dossierFields)" :key="'field_' + field">
+                            <input type="hidden" :name="`candidate_fields[${field}]`" :value="dossierFields[field]">
+                        </template>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Save separated pages and details</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <!-- Upload Document Modal -->
         <div x-show="uploadModal" x-cloak
             class="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -400,7 +483,7 @@
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-300 mb-1">Choose File <span class="text-rose-400">*</span></label>
-                        <input type="file" name="document_file" required
+                        <input type="file" name="document_file" required @change="handleManualDocumentFile($event)"
                             class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500">
                         <p class="text-[10px] text-slate-400 mt-1">Allowed formats: PDF, JPG, JPEG, PNG. Files are stored in private encrypted storage.</p>
                         @error('document_file') <p class="text-rose-400 text-[11px] mt-1">{{ $message }}</p> @enderror
@@ -470,4 +553,41 @@
         </div>
 
     </div>
+    <script src="{{ asset('vendor/pdf-lib/pdf-lib.min.js') }}"></script>
+    <script src="{{ asset('js/smart-dossier-upload.js') }}"></script>
+    <script>
+        window.scanCandidateVaultDossier = async function (vault, event) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+            vault.dossierScanning = true;
+            vault.dossierError = '';
+            vault.dossierWarning = '';
+            vault.dossierDocs = [];
+            vault.dossierFields = {};
+            try {
+                const formData = await window.prepareSmartDossierUpload(files);
+                const response = await fetch('{{ route("candidates.smart-dossier-scan") }}', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content,
+                        'Accept': 'application/json',
+                    },
+                    body: formData,
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) {
+                    throw new Error(result.error || 'The scan failed. Please try again.');
+                }
+                vault.dossierDocs = result.documents || [];
+                const candidateKeys = ['first_name', 'middle_name', 'last_name', 'passport_number', 'date_of_birth', 'gender', 'passport_issue_date', 'passport_expiry_date', 'passport_issue_place', 'phone', 'email', 'district', 'province', 'address', 'medical_status', 'experience_details'];
+                vault.dossierFields = Object.fromEntries(Object.entries(result.candidate_fields || {})
+                    .filter(([key, value]) => candidateKeys.includes(key) && value !== null && value !== ''));
+                vault.dossierWarning = result.analysis_warning || '';
+            } catch (error) {
+                vault.dossierError = error.message;
+            } finally {
+                vault.dossierScanning = false;
+            }
+        };
+    </script>
 </x-layouts.app>

@@ -39,8 +39,6 @@
                     'demand' => ['label' => 'Demands & Quotas', 'count' => $counts['demand']],
                     'company' => ['label' => 'Companies / Employers', 'count' => $counts['company']],
                     'expense' => ['label' => 'Expense Vouchers', 'count' => $counts['expense']],
-                    'payment' => ['label' => 'Receipt Payments', 'count' => $counts['payment']],
-                    'commission' => ['label' => 'PRO Commissions', 'count' => $counts['commission']],
                 ];
             @endphp
 
@@ -91,12 +89,6 @@
                                         @elseif($selectedType === 'expense')
                                             {{ $item->title }}
                                             <span class="block text-[10px] font-mono text-amber-400">Voucher #{{ $item->expense_number }} • NPR {{ number_format($item->amount, 2) }}</span>
-                                        @elseif($selectedType === 'payment')
-                                            Receipt #{{ $item->payment_number }}
-                                            <span class="block text-[10px] font-mono text-emerald-400">NPR {{ number_format($item->amount, 2) }} • {{ $item->payment_method }}</span>
-                                        @elseif($selectedType === 'commission')
-                                            Commission #{{ $item->id }}
-                                            <span class="block text-[10px] font-mono text-indigo-400">NPR {{ number_format($item->amount, 2) }}</span>
                                         @endif
                                     </div>
                                 </td>
@@ -110,10 +102,6 @@
                                         Contact: <span class="text-slate-300">{{ $item->phone ?? $item->email ?? '—' }}</span>
                                     @elseif($selectedType === 'expense')
                                         Category: <span class="text-slate-300">{{ $item->category?->name ?? '—' }}</span>
-                                    @elseif($selectedType === 'payment')
-                                        Candidate: <span class="text-slate-300">{{ $item->candidate?->full_name ?? '—' }}</span>
-                                    @elseif($selectedType === 'commission')
-                                        PRO: <span class="text-slate-300">{{ $item->pro?->name ?? '—' }}</span>
                                     @endif
                                 </td>
 

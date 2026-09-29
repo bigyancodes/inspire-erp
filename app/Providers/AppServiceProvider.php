@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\NativeMimeTypeGuesser;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Symfony\Component\Mime\MimeTypes;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,6 +23,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        MimeTypes::getDefault()->registerGuesser(new NativeMimeTypeGuesser);
+
         Gate::before(function (User $user) {
             if ($user->isSuperuser()) {
                 return true;

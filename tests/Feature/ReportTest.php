@@ -3,12 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Candidate;
-use App\Models\CandidatePayment;
 use App\Models\Company;
 use App\Models\Demand;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
-use App\Models\ProCommission;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -126,7 +124,7 @@ class ReportTest extends TestCase
         $response = $this->actingAs($this->accountant)->get(route('dashboard'));
 
         $response->assertOk();
-        $response->assertSee('Gross Collections');
+        $response->assertSee('Approved Expenses');
         $response->assertSee('Accounts &amp; Financial Clearance', false);
     }
 
@@ -161,7 +159,7 @@ class ReportTest extends TestCase
         $response->assertSee('Candidate Lifecycle &amp; Deployment Report', false);
         $response->assertSee('Demand Quota Fulfillment Report', false);
         $response->assertSee('PRO Sourcing &amp; Performance Scorecard', false);
-        $response->assertSee('Financial Audit &amp; Collections Report', false);
+        $response->assertSee('Agency Operational Expenses &amp; Outlays Audit Report', false);
     }
 
     public function test_candidate_lifecycle_report_filters_and_renders(): void
@@ -237,21 +235,10 @@ class ReportTest extends TestCase
 
     public function test_pro_performance_report_and_csv_export(): void
     {
-        // Add a commission for the pro
-        ProCommission::create([
-            'pro_id' => $this->proUser->id,
-            'candidate_id' => $this->candidate->id,
-            'amount' => 15000.00,
-            'status' => ProCommission::STATUS_PAID,
-            'paid_at' => now(),
-            'notes' => 'Full commission cleared',
-        ]);
-
         $response = $this->actingAs($this->headUser)->get(route('reports.pro-performance'));
 
         $response->assertOk();
         $response->assertSee('Agent Bikram Lama');
-        $response->assertSee('15,000.00');
 
         // CSV export
         $csvResponse = $this->actingAs($this->headUser)->get(route('reports.pro-performance.export-csv'));
@@ -273,17 +260,6 @@ class ReportTest extends TestCase
 
     public function test_finance_report_and_csv_export(): void
     {
-        CandidatePayment::create([
-            'candidate_id' => $this->candidate->id,
-            'amount' => 50000.00,
-            'payment_method' => CandidatePayment::METHOD_CASH,
-            'payment_type' => CandidatePayment::TYPE_SERVICE_CHARGE,
-            'receipt_date' => now()->toDateString(),
-            'received_by' => $this->accountant->id,
-            'status' => CandidatePayment::STATUS_VALID,
-            'remarks' => 'First installment',
-        ]);
-
         $category = ExpenseCategory::factory()->create([
             'name' => 'Embassy Visa Fee',
             'applicable_to' => ExpenseCategory::APPLICABLE_AGENCY,
@@ -305,9 +281,8 @@ class ReportTest extends TestCase
         ]));
 
         $response->assertOk();
-        $response->assertSee('50,000.00');
         $response->assertSee('12,000.00');
-        $response->assertSee('Service Charge');
+        $response->assertSee('Embassy Visa Fee');
 
         // CSV export
         $csvResponse = $this->actingAs($this->accountant)->get(route('reports.finance.export-csv'));
@@ -318,13 +293,13 @@ class ReportTest extends TestCase
         $csvResponse->sendContent();
         $content = ob_get_clean();
 
-        $this->assertStringContainsString('FINANCIAL REVENUE', $content);
-        $this->assertStringContainsString('50,000.00', $content);
+        $this->assertStringContainsString('AGENCY OPERATIONAL EXPENSES', $content);
+        $this->assertStringContainsString('12,000.00', $content);
         $this->assertStringContainsString('Embassy Visa Fee', $content);
 
         // Print view
         $printResponse = $this->actingAs($this->accountant)->get(route('reports.finance.print'));
         $printResponse->assertOk();
-        $printResponse->assertSee('FINANCIAL AUDIT STATEMENT');
+        $printResponse->assertSee('EXPENSE AUDIT STATEMENT');
     }
 }

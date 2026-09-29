@@ -8,7 +8,7 @@
                     <span class="text-xs text-slate-500">•</span>
                     <span class="text-xs text-purple-400 font-mono">Agent Intelligence</span>
                 </div>
-                <h1 class="text-xl font-bold text-white tracking-tight mt-1">PRO Sourcing &amp; Commission Performance Report</h1>
+                <h1 class="text-xl font-bold text-white tracking-tight mt-1">PRO Sourcing &amp; Recruitment Performance Report</h1>
             </div>
 
             <div class="flex items-center space-x-2.5">
@@ -34,9 +34,9 @@
         @php
             $totPros = $pros->count();
             $totSourced = $pros->sum('total_sourced');
+            $totSelected = $pros->sum('total_selected');
+            $totVisa = $pros->sum('total_visa');
             $totDeployed = $pros->sum('total_deployed');
-            $totEarned = $pros->sum('commissions_earned');
-            $totPaid = $pros->sum('commissions_paid');
             $overallConv = $totSourced > 0 ? round(($totDeployed / $totSourced) * 100, 1) : 0;
         @endphp
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
@@ -51,19 +51,19 @@
                 <p class="text-[11px] text-slate-500 mt-1">Referred candidates</p>
             </div>
             <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 shadow-sm">
-                <p class="text-[11px] font-semibold text-cyan-400 uppercase tracking-wider">Total Deployed</p>
-                <p class="text-2xl font-bold text-cyan-400 mt-1">{{ number_format($totDeployed) }}</p>
+                <p class="text-[11px] font-semibold text-amber-400 uppercase tracking-wider">Interview Selected</p>
+                <p class="text-2xl font-bold text-amber-400 mt-1">{{ number_format($totSelected) }}</p>
+                <p class="text-[11px] text-slate-500 mt-1">Client approved</p>
+            </div>
+            <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 shadow-sm">
+                <p class="text-[11px] font-semibold text-purple-400 uppercase tracking-wider">Visa Endorsed</p>
+                <p class="text-2xl font-bold text-purple-400 mt-1">{{ number_format($totVisa) }}</p>
+                <p class="text-[11px] text-slate-500 mt-1">Visa in process / ready</p>
+            </div>
+            <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 shadow-sm">
+                <p class="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">Total Deployed</p>
+                <p class="text-2xl font-bold text-emerald-400 mt-1">{{ number_format($totDeployed) }}</p>
                 <p class="text-[11px] text-slate-500 mt-1">{{ $overallConv }}% overall conversion</p>
-            </div>
-            <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 shadow-sm">
-                <p class="text-[11px] font-semibold text-purple-400 uppercase tracking-wider">Commissions Earned</p>
-                <p class="text-xl font-bold text-purple-400 mt-1 font-mono">NPR {{ number_format($totEarned, 2) }}</p>
-                <p class="text-[11px] text-slate-500 mt-1">Approved &amp; Paid</p>
-            </div>
-            <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 shadow-sm">
-                <p class="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">Commissions Paid</p>
-                <p class="text-xl font-bold text-emerald-400 mt-1 font-mono">NPR {{ number_format($totPaid, 2) }}</p>
-                <p class="text-[11px] text-slate-500 mt-1">NPR {{ number_format($pros->sum('commissions_pending'), 2) }} pending</p>
             </div>
         </div>
 
@@ -71,7 +71,7 @@
         <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl overflow-hidden shadow-sm">
             <div class="p-4 border-b border-slate-800/80 flex items-center justify-between">
                 <span class="text-xs font-semibold text-slate-300">
-                    Agent Sourcing &amp; Commission Performance Scorecards ({{ $pros->count() }} Registered PROs)
+                    Agent Sourcing &amp; Deployment Scorecards ({{ $pros->count() }} Registered PROs)
                 </span>
             </div>
 
@@ -85,9 +85,6 @@
                             <th class="p-3.5 text-center">Visa Stage</th>
                             <th class="p-3.5 text-center">Deployed</th>
                             <th class="p-3.5">Conversion</th>
-                            <th class="p-3.5 text-right">Earned Comm.</th>
-                            <th class="p-3.5 text-right">Paid Comm.</th>
-                            <th class="p-3.5 text-right">Pending Comm.</th>
                             <th class="p-3.5 text-center">Tier</th>
                         </tr>
                     </thead>
@@ -110,7 +107,7 @@
                                 <td class="p-3.5 text-center font-bold text-cyan-400">
                                     {{ $pro->total_deployed }}
                                 </td>
-                                <td class="p-3.5 w-36">
+                                <td class="p-3.5 w-48">
                                     <div class="flex items-center justify-between text-[11px] mb-1">
                                         <span class="font-mono text-slate-400">{{ $pro->total_deployed }}/{{ $pro->total_sourced }}</span>
                                         <span class="font-bold {{ $pro->conversion_rate >= 20 ? 'text-emerald-400' : 'text-slate-400' }}">{{ $pro->conversion_rate }}%</span>
@@ -118,15 +115,6 @@
                                     <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
                                         <div class="h-1.5 rounded-full {{ $pro->conversion_rate >= 20 ? 'bg-emerald-500' : 'bg-purple-500' }}" style="width: {{ min(100, $pro->conversion_rate) }}%"></div>
                                     </div>
-                                </td>
-                                <td class="p-3.5 text-right font-mono font-bold text-white">
-                                    NPR {{ number_format($pro->commissions_earned, 2) }}
-                                </td>
-                                <td class="p-3.5 text-right font-mono text-emerald-400">
-                                    NPR {{ number_format($pro->commissions_paid, 2) }}
-                                </td>
-                                <td class="p-3.5 text-right font-mono font-semibold {{ $pro->commissions_pending > 0 ? 'text-amber-400' : 'text-slate-500' }}">
-                                    NPR {{ number_format($pro->commissions_pending, 2) }}
                                 </td>
                                 <td class="p-3.5 text-center">
                                     @if($pro->total_deployed >= 10)
@@ -146,7 +134,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="10" class="p-8 text-center text-slate-500">
+                                <td colspan="7" class="p-8 text-center text-slate-500">
                                     No PRO agent records registered in the system.
                                 </td>
                             </tr>

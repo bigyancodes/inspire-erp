@@ -21,7 +21,7 @@
                 <div>
                     <h2 class="text-xl font-black tracking-tight text-slate-950 uppercase">INSPIRE OVERSEAS RECRUITMENT SERVICES</h2>
                     <p class="text-[11px] text-slate-600 font-medium">Govt. Lic. No: 1284/074/075 • Kathmandu, Nepal</p>
-                    <p class="text-[11px] text-slate-600">Public Relations Officer (PRO) Performance &amp; Commission Audit</p>
+                    <p class="text-[11px] text-slate-600">Public Relations Officer (PRO) Sourcing &amp; Recruitment Audit</p>
                 </div>
                 <div class="text-right">
                     <div class="inline-block bg-slate-950 text-white px-3 py-1 text-xs font-black tracking-widest uppercase rounded">
@@ -42,9 +42,6 @@
                         <th class="py-2 text-center">Visa Stage</th>
                         <th class="py-2 text-center">Deployed</th>
                         <th class="py-2 text-center">Conv. Rate</th>
-                        <th class="py-2 text-right">Earned (NPR)</th>
-                        <th class="py-2 text-right">Paid (NPR)</th>
-                        <th class="py-2 text-right">Pending (NPR)</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200">
@@ -53,9 +50,6 @@
                         $cumSelected = 0;
                         $cumVisa = 0;
                         $cumDeployed = 0;
-                        $cumEarned = 0;
-                        $cumPaid = 0;
-                        $cumPending = 0;
                     @endphp
                     @foreach($pros as $pro)
                         @php
@@ -63,9 +57,6 @@
                             $cumSelected += $pro->total_selected;
                             $cumVisa += $pro->total_visa;
                             $cumDeployed += $pro->total_deployed;
-                            $cumEarned += $pro->commissions_earned;
-                            $cumPaid += $pro->commissions_paid;
-                            $cumPending += $pro->commissions_pending;
                         @endphp
                         <tr class="hover:bg-slate-50">
                             <td class="py-2 font-bold text-slate-950">{{ $pro->name }}</td>
@@ -75,9 +66,6 @@
                             <td class="py-2 text-center">{{ $pro->total_visa }}</td>
                             <td class="py-2 text-center font-bold">{{ $pro->total_deployed }}</td>
                             <td class="py-2 text-center font-mono">{{ $pro->conversion_rate }}%</td>
-                            <td class="py-2 text-right font-mono font-bold">{{ number_format($pro->commissions_earned, 2) }}</td>
-                            <td class="py-2 text-right font-mono text-emerald-700">{{ number_format($pro->commissions_paid, 2) }}</td>
-                            <td class="py-2 text-right font-mono font-semibold {{ $pro->commissions_pending > 0 ? 'text-amber-700' : 'text-slate-400' }}">{{ number_format($pro->commissions_pending, 2) }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -89,9 +77,6 @@
                         <td class="py-2 text-center">{{ $cumVisa }}</td>
                         <td class="py-2 text-center">{{ $cumDeployed }}</td>
                         <td class="py-2 text-center font-mono">{{ $cumSourced > 0 ? round(($cumDeployed / $cumSourced) * 100, 1) : 0 }}%</td>
-                        <td class="py-2 text-right font-mono">{{ number_format($cumEarned, 2) }}</td>
-                        <td class="py-2 text-right font-mono text-emerald-800">{{ number_format($cumPaid, 2) }}</td>
-                        <td class="py-2 text-right font-mono text-amber-800">{{ number_format($cumPending, 2) }}</td>
                     </tr>
                 </tfoot>
             </table>
@@ -99,19 +84,19 @@
             <!-- Signatures Section -->
             <div class="grid grid-cols-3 gap-8 mt-12 pt-8 border-t border-slate-300 text-center text-xs text-slate-600">
                 <div>
-                    <div class="border-b border-slate-400 w-36 mx-auto mb-1"></div>
-                    <p class="font-bold text-slate-800">Prepared By</p>
-                    <p class="text-[10px]">Operations / PRO Coordinator</p>
+                    <div class="border-b border-slate-400 pb-12"></div>
+                    <p class="font-bold text-slate-800 mt-2">Operations Head</p>
+                    <p class="text-[10px]">Inspire ERP Sourcing Desk</p>
                 </div>
                 <div>
-                    <div class="border-b border-slate-400 w-36 mx-auto mb-1"></div>
-                    <p class="font-bold text-slate-800">Audited By</p>
-                    <p class="text-[10px]">Finance &amp; Accounts Manager</p>
+                    <div class="border-b border-slate-400 pb-12"></div>
+                    <p class="font-bold text-slate-800 mt-2">Executive Director</p>
+                    <p class="text-[10px]">Management Board</p>
                 </div>
                 <div>
-                    <div class="border-b border-slate-400 w-36 mx-auto mb-1"></div>
-                    <p class="font-bold text-slate-800">Approved By</p>
-                    <p class="text-[10px]">Executive Director</p>
+                    <div class="border-b border-slate-400 pb-12"></div>
+                    <p class="font-bold text-slate-800 mt-2">Official Agency Seal</p>
+                    <p class="text-[10px]">Verified Record</p>
                 </div>
             </div>
         </div>

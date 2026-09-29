@@ -174,7 +174,7 @@
                             </div>
                             <p class="text-[11px] text-slate-400 mt-0.5">
                                 Candidate: <span class="text-slate-300 font-semibold">{{ $doc->candidate?->full_name }}</span>
-                                • Uploaded: {{ $doc->uploaded_at?->diffForHumans() }}
+                                • Uploaded: {{ $doc->created_at?->diffForHumans() }}
                             </p>
                         </div>
                         <div class="text-right shrink-0">
