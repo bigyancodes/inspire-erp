@@ -95,11 +95,48 @@ class Company extends Model
     }
 
     /**
+     * Determine whether the company is currently active.
+     */
+    public function isActive(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE;
+    }
+
+    /**
+     * Format city and country name into a readable location string.
+     */
+    public function displayLocation(): string
+    {
+        $parts = array_filter([
+            $this->city,
+            $this->relationLoaded('country') ? $this->country?->name : null,
+        ]);
+
+        return $parts !== [] ? implode(', ', $parts) : 'Unspecified';
+    }
+
+    /**
      * Scope query to only active companies.
      */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_ACTIVE);
+    }
+
+    /**
+     * Scope query to only inactive companies.
+     */
+    public function scopeInactive(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_INACTIVE);
+    }
+
+    /**
+     * Scope query to companies located in a specific destination country.
+     */
+    public function scopeForCountry(Builder $query, int $countryId): Builder
+    {
+        return $query->where('country_id', $countryId);
     }
 
     /**
