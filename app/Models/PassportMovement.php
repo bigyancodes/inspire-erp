@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\PassportMovementFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -89,5 +90,37 @@ class PassportMovement extends Model
     public function handledBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'handled_by');
+    }
+
+    /**
+     * Determine whether this movement represents final handover to the candidate.
+     */
+    public function isHandedToCandidate(): bool
+    {
+        return $this->to_location === self::LOC_CANDIDATE_HANDOVER;
+    }
+
+    /**
+     * Scope query to movements for a specific candidate.
+     */
+    public function scopeForCandidate(Builder $query, int $candidateId): Builder
+    {
+        return $query->where('candidate_id', $candidateId);
+    }
+
+    /**
+     * Scope query to movements destined for a specific custody location.
+     */
+    public function scopeAtLocation(Builder $query, string $location): Builder
+    {
+        return $query->where('to_location', $location);
+    }
+
+    /**
+     * Scope query ordered from most recent movement to oldest.
+     */
+    public function scopeLatestFirst(Builder $query): Builder
+    {
+        return $query->orderByDesc('movement_date')->orderByDesc('id');
     }
 }
