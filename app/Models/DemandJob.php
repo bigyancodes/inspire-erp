@@ -99,10 +99,44 @@ class DemandJob extends Model
     }
 
     /**
+     * Determine whether this demand job position is active.
+     */
+    public function isActive(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE;
+    }
+
+    /**
+     * Calculate total monthly cash compensation including food allowance when applicable.
+     */
+    public function totalCompensation(): float
+    {
+        return (float) $this->basic_salary + (float) ($this->food_allowance_amount ?? 0);
+    }
+
+    /**
+     * Format basic salary with currency prefix for tables and summaries.
+     */
+    public function formattedSalary(): string
+    {
+        $currency = $this->currency ?: 'USD';
+
+        return $currency.' '.number_format((float) $this->basic_salary, 2);
+    }
+
+    /**
      * Scope query to only active demand jobs.
      */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_ACTIVE);
+    }
+
+    /**
+     * Scope query to jobs belonging to a given demand.
+     */
+    public function scopeForDemand(Builder $query, int $demandId): Builder
+    {
+        return $query->where('demand_id', $demandId);
     }
 }
