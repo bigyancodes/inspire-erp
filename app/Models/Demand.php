@@ -139,11 +139,47 @@ class Demand extends Model
     }
 
     /**
+     * Determine whether this demand is currently active.
+     */
+    public function isActive(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE;
+    }
+
+    /**
+     * Calculate remaining open quota slots for this demand.
+     */
+    public function remainingQuota(): int
+    {
+        $assigned = $this->candidates_count ?? $this->candidates()->count();
+
+        return max(0, (int) $this->total_quota - (int) $assigned);
+    }
+
+    /**
      * Scope query to only active demands.
      */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_ACTIVE);
+    }
+
+    /**
+     * Scope query to demands belonging to a specific overseas employer.
+     */
+    public function scopeForCompany(Builder $query, int $companyId): Builder
+    {
+        return $query->where('company_id', $companyId);
+    }
+
+    /**
+     * Scope query to active demands expiring within the given number of days.
+     */
+    public function scopeExpiringWithin(Builder $query, int $days = 30): Builder
+    {
+        return $query->where('status', self::STATUS_ACTIVE)
+            ->whereNotNull('expiry_date')
+            ->whereBetween('expiry_date', [now()->startOfDay(), now()->addDays($days)->endOfDay()]);
     }
 
     /**
