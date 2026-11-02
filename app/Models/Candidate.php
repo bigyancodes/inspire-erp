@@ -522,4 +522,41 @@ class Candidate extends Model
 
         return $query;
     }
+
+    /**
+     * Scope query to candidates still in the active recruitment pipeline.
+     */
+    public function scopeActivePipeline(Builder $query): Builder
+    {
+        return $query->whereNotIn('status', [
+            self::STATUS_DEPLOYED,
+            self::STATUS_REJECTED,
+            self::STATUS_CANCELLED,
+        ]);
+    }
+
+    /**
+     * Scope query to deployed candidates.
+     */
+    public function scopeDeployed(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_DEPLOYED);
+    }
+
+    /**
+     * Scope query to candidates assigned to a specific PRO agent.
+     */
+    public function scopeForPro(Builder $query, int $proId): Builder
+    {
+        return $query->where('pro_id', $proId);
+    }
+
+    /**
+     * Scope query to candidates whose passport expires within the given number of months.
+     */
+    public function scopePassportExpiringWithin(Builder $query, int $months = 6): Builder
+    {
+        return $query->whereNotNull('passport_expiry_date')
+            ->whereBetween('passport_expiry_date', [now()->startOfDay(), now()->addMonths($months)->endOfDay()]);
+    }
 }
