@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\CandidatePaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -120,13 +121,53 @@ class CandidatePayment extends Model
         return $this->status === self::STATUS_CANCELLED;
     }
 
-    public function scopeValid($query)
+    /**
+     * Get the human-readable payment method label.
+     */
+    public function paymentMethodLabel(): string
+    {
+        return self::PAYMENT_METHODS[$this->payment_method] ?? ucfirst(str_replace('_', ' ', (string) $this->payment_method));
+    }
+
+    /**
+     * Get the human-readable payment type label.
+     */
+    public function paymentTypeLabel(): string
+    {
+        return self::PAYMENT_TYPES[$this->payment_type] ?? ucfirst(str_replace('_', ' ', (string) $this->payment_type));
+    }
+
+    public function scopeValid(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_VALID);
     }
 
-    public function scopeCancelled($query)
+    public function scopeCancelled(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_CANCELLED);
+    }
+
+    /**
+     * Scope query to payments belonging to a specific candidate.
+     */
+    public function scopeForCandidate(Builder $query, int $candidateId): Builder
+    {
+        return $query->where('candidate_id', $candidateId);
+    }
+
+    /**
+     * Scope query to payments recorded via a specific payment method.
+     */
+    public function scopeByMethod(Builder $query, string $method): Builder
+    {
+        return $query->where('payment_method', $method);
+    }
+
+    /**
+     * Scope query to receipts issued between two dates (inclusive).
+     */
+    public function scopeBetweenDates(Builder $query, string $from, string $to): Builder
+    {
+        return $query->whereBetween('receipt_date', [$from, $to]);
     }
 }
