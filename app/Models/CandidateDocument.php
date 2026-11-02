@@ -146,6 +146,48 @@ class CandidateDocument extends Model
     }
 
     /**
+     * Determine whether this document has been verified.
+     */
+    public function isVerified(): bool
+    {
+        return $this->verification_status === self::STATUS_VERIFIED;
+    }
+
+    /**
+     * Determine whether this document is pending review.
+     */
+    public function isPending(): bool
+    {
+        return $this->verification_status === self::STATUS_PENDING;
+    }
+
+    /**
+     * Determine whether this document was rejected.
+     */
+    public function isRejected(): bool
+    {
+        return $this->verification_status === self::STATUS_REJECTED;
+    }
+
+    /**
+     * Scope query to documents belonging to a specific candidate.
+     */
+    public function scopeForCandidate(Builder $query, int $candidateId): Builder
+    {
+        return $query->where('candidate_id', $candidateId);
+    }
+
+    /**
+     * Scope query to current documents expiring within the given number of days.
+     */
+    public function scopeExpiringWithin(Builder $query, int $days = 30): Builder
+    {
+        return $query->where('is_current', true)
+            ->whereNotNull('expiry_date')
+            ->whereBetween('expiry_date', [now()->startOfDay(), now()->addDays($days)->endOfDay()]);
+    }
+
+    /**
      * Scope query to only active/current document versions.
      */
     public function scopeCurrent(Builder $query): Builder
