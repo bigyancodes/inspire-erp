@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\ExpenseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -129,18 +130,50 @@ class Expense extends Model
         return $this->approval_status === self::STATUS_REJECTED;
     }
 
-    public function scopePending($query)
+    /**
+     * Get the human-readable payment method label.
+     */
+    public function paymentMethodLabel(): string
+    {
+        return self::PAYMENT_METHODS[$this->payment_method] ?? ucfirst(str_replace('_', ' ', (string) $this->payment_method));
+    }
+
+    public function scopePending(Builder $query): Builder
     {
         return $query->where('approval_status', self::STATUS_PENDING);
     }
 
-    public function scopeApproved($query)
+    public function scopeApproved(Builder $query): Builder
     {
         return $query->where('approval_status', self::STATUS_APPROVED);
     }
 
-    public function scopeRejected($query)
+    public function scopeRejected(Builder $query): Builder
     {
         return $query->where('approval_status', self::STATUS_REJECTED);
+    }
+
+    /**
+     * Scope query to expenses linked to a specific candidate.
+     */
+    public function scopeForCandidate(Builder $query, int $candidateId): Builder
+    {
+        return $query->where('candidate_id', $candidateId);
+    }
+
+    /**
+     * Scope query to general agency overhead expenses not billed to a candidate.
+     */
+    public function scopeAgencyOverhead(Builder $query): Builder
+    {
+        return $query->whereNull('candidate_id');
+    }
+
+    /**
+     * Scope query to expenses recorded between two dates (inclusive).
+     */
+    public function scopeBetweenDates(Builder $query, string $from, string $to): Builder
+    {
+        return $query->whereBetween('expense_date', [$from, $to]);
     }
 }
