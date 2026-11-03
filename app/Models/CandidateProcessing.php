@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\CandidateProcessingFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -216,5 +217,37 @@ class CandidateProcessing extends Model
         }
 
         return $points;
+    }
+
+    /**
+     * Get the human-readable label for the current processing stage.
+     */
+    public function stageLabel(): string
+    {
+        return self::STAGES[$this->current_stage] ?? ucfirst((string) $this->current_stage);
+    }
+
+    /**
+     * Scope query to processing records currently at the given stage.
+     */
+    public function scopeAtStage(Builder $query, string $stage): Builder
+    {
+        return $query->where('current_stage', $stage);
+    }
+
+    /**
+     * Scope query to candidates who have departed overseas.
+     */
+    public function scopeDeparted(Builder $query): Builder
+    {
+        return $query->where('deployment_status', self::DEP_DEPARTED);
+    }
+
+    /**
+     * Scope query to candidates still awaiting medical clearance.
+     */
+    public function scopePendingMedical(Builder $query): Builder
+    {
+        return $query->where('medical_status', self::MED_PENDING);
     }
 }
