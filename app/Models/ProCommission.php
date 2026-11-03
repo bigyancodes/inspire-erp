@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\ProCommissionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -107,23 +108,47 @@ class ProCommission extends Model
         return $this->status === self::STATUS_PAID;
     }
 
-    public function scopePending($query)
+    /**
+     * Get the human-readable status label for this commission.
+     */
+    public function statusLabel(): string
+    {
+        return self::STATUSES[$this->status] ?? ucfirst((string) $this->status);
+    }
+
+    public function scopePending(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_PENDING);
     }
 
-    public function scopeApproved($query)
+    public function scopeApproved(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_APPROVED);
     }
 
-    public function scopePaid($query)
+    public function scopePaid(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_PAID);
     }
 
-    public function scopeRejected($query)
+    public function scopeRejected(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_REJECTED);
+    }
+
+    /**
+     * Scope query to commissions belonging to a specific PRO user.
+     */
+    public function scopeForPro(Builder $query, int $proId): Builder
+    {
+        return $query->where('pro_id', $proId);
+    }
+
+    /**
+     * Scope query to commissions associated with a specific candidate.
+     */
+    public function scopeForCandidate(Builder $query, int $candidateId): Builder
+    {
+        return $query->where('candidate_id', $candidateId);
     }
 }
