@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\MasterData;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\MasterData\StoreJobCategoryRequest;
+use App\Http\Requests\MasterData\UpdateJobCategoryRequest;
 use App\Models\JobCategory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class JobCategoryController extends Controller
@@ -44,14 +45,9 @@ class JobCategoryController extends Controller
         return view('master-data.jobs.create', compact('skillLevels'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreJobCategoryRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:30', 'unique:job_categories,code'],
-            'skill_level' => ['required', 'string', Rule::in(array_keys(JobCategory::SKILL_LEVELS))],
-            'status' => ['required', 'string', 'in:active,inactive'],
-        ]);
+        $validated = $request->validated();
 
         $validated['code'] = strtoupper($validated['code']);
 
@@ -68,14 +64,9 @@ class JobCategoryController extends Controller
         return view('master-data.jobs.edit', compact('job', 'skillLevels'));
     }
 
-    public function update(Request $request, JobCategory $job): RedirectResponse
+    public function update(UpdateJobCategoryRequest $request, JobCategory $job): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:30', Rule::unique('job_categories')->ignore($job->id)],
-            'skill_level' => ['required', 'string', Rule::in(array_keys(JobCategory::SKILL_LEVELS))],
-            'status' => ['required', 'string', 'in:active,inactive'],
-        ]);
+        $validated = $request->validated();
 
         $validated['code'] = strtoupper($validated['code']);
 
