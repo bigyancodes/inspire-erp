@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\MasterData;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\MasterData\StoreCountryRequest;
+use App\Http\Requests\MasterData\UpdateCountryRequest;
 use App\Models\Country;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class CountryController extends Controller
@@ -39,16 +40,9 @@ class CountryController extends Controller
         return view('master-data.countries.create');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreCountryRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', 'unique:countries,name'],
-            'iso_code' => ['required', 'string', 'min:2', 'max:3', 'unique:countries,iso_code'],
-            'dial_code' => ['nullable', 'string', 'max:10'],
-            'currency_code' => ['required', 'string', 'max:5'],
-            'currency_symbol' => ['nullable', 'string', 'max:10'],
-            'status' => ['required', 'string', 'in:active,inactive'],
-        ]);
+        $validated = $request->validated();
 
         $validated['iso_code'] = strtoupper($validated['iso_code']);
         $validated['currency_code'] = strtoupper($validated['currency_code']);
@@ -64,16 +58,9 @@ class CountryController extends Controller
         return view('master-data.countries.edit', compact('country'));
     }
 
-    public function update(Request $request, Country $country): RedirectResponse
+    public function update(UpdateCountryRequest $request, Country $country): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', Rule::unique('countries')->ignore($country->id)],
-            'iso_code' => ['required', 'string', 'min:2', 'max:3', Rule::unique('countries')->ignore($country->id)],
-            'dial_code' => ['nullable', 'string', 'max:10'],
-            'currency_code' => ['required', 'string', 'max:5'],
-            'currency_symbol' => ['nullable', 'string', 'max:10'],
-            'status' => ['required', 'string', 'in:active,inactive'],
-        ]);
+        $validated = $request->validated();
 
         $validated['iso_code'] = strtoupper($validated['iso_code']);
         $validated['currency_code'] = strtoupper($validated['currency_code']);
