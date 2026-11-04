@@ -6,6 +6,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -196,5 +197,45 @@ class User extends Authenticatable
         return (float) $this->proCommissions()
             ->where('status', ProCommission::STATUS_PENDING)
             ->sum('amount');
+    }
+
+    /**
+     * Determine whether this user holds executive management privileges.
+     */
+    public function isManagement(): bool
+    {
+        return in_array($this->role, [self::ROLE_HEAD, self::ROLE_SUPERUSER], true);
+    }
+
+    /**
+     * Get the human-readable role label.
+     */
+    public function roleLabel(): string
+    {
+        return self::ROLES[$this->role] ?? ucfirst((string) $this->role);
+    }
+
+    /**
+     * Scope query to only active staff accounts.
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('status', 'active');
+    }
+
+    /**
+     * Scope query to users holding a specific role.
+     */
+    public function scopeWithRole(Builder $query, string $role): Builder
+    {
+        return $query->where('role', $role);
+    }
+
+    /**
+     * Scope query to active PRO sourcing agents.
+     */
+    public function scopePros(Builder $query): Builder
+    {
+        return $query->where('role', self::ROLE_PRO)->where('status', 'active');
     }
 }
