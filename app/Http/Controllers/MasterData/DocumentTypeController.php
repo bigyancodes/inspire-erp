@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\MasterData;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\MasterData\StoreDocumentTypeRequest;
+use App\Http\Requests\MasterData\UpdateDocumentTypeRequest;
 use App\Models\DocumentType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class DocumentTypeController extends Controller
@@ -41,17 +42,9 @@ class DocumentTypeController extends Controller
         return view('master-data.document-types.create');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreDocumentTypeRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:50', 'unique:document_types,code'],
-            'is_required' => ['nullable', 'boolean'],
-            'has_expiry' => ['nullable', 'boolean'],
-            'max_file_size_mb' => ['required', 'integer', 'min:1', 'max:50'],
-            'allowed_extensions' => ['required', 'string', 'max:100'],
-            'status' => ['required', 'string', 'in:active,inactive'],
-        ]);
+        $validated = $request->validated();
 
         $validated['code'] = strtolower(str_replace(' ', '_', $validated['code']));
         $validated['is_required'] = $request->boolean('is_required');
@@ -68,17 +61,9 @@ class DocumentTypeController extends Controller
         return view('master-data.document-types.edit', compact('documentType'));
     }
 
-    public function update(Request $request, DocumentType $documentType): RedirectResponse
+    public function update(UpdateDocumentTypeRequest $request, DocumentType $documentType): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:50', Rule::unique('document_types')->ignore($documentType->id)],
-            'is_required' => ['nullable', 'boolean'],
-            'has_expiry' => ['nullable', 'boolean'],
-            'max_file_size_mb' => ['required', 'integer', 'min:1', 'max:50'],
-            'allowed_extensions' => ['required', 'string', 'max:100'],
-            'status' => ['required', 'string', 'in:active,inactive'],
-        ]);
+        $validated = $request->validated();
 
         $validated['code'] = strtolower(str_replace(' ', '_', $validated['code']));
         $validated['is_required'] = $request->boolean('is_required');
