@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\MasterData;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\MasterData\StoreExpenseCategoryRequest;
+use App\Http\Requests\MasterData\UpdateExpenseCategoryRequest;
 use App\Models\ExpenseCategory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ExpenseCategoryController extends Controller
@@ -44,14 +45,9 @@ class ExpenseCategoryController extends Controller
         return view('master-data.expense-categories.create', compact('applicableOptions'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreExpenseCategoryRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:50', 'unique:expense_categories,code'],
-            'applicable_to' => ['required', 'string', Rule::in(array_keys(ExpenseCategory::APPLICABLE_OPTIONS))],
-            'status' => ['required', 'string', 'in:active,inactive'],
-        ]);
+        $validated = $request->validated();
 
         $validated['code'] = strtolower(str_replace(' ', '_', $validated['code']));
 
@@ -68,14 +64,9 @@ class ExpenseCategoryController extends Controller
         return view('master-data.expense-categories.edit', compact('expenseCategory', 'applicableOptions'));
     }
 
-    public function update(Request $request, ExpenseCategory $expenseCategory): RedirectResponse
+    public function update(UpdateExpenseCategoryRequest $request, ExpenseCategory $expenseCategory): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:50', Rule::unique('expense_categories')->ignore($expenseCategory->id)],
-            'applicable_to' => ['required', 'string', Rule::in(array_keys(ExpenseCategory::APPLICABLE_OPTIONS))],
-            'status' => ['required', 'string', 'in:active,inactive'],
-        ]);
+        $validated = $request->validated();
 
         $validated['code'] = strtolower(str_replace(' ', '_', $validated['code']));
 
