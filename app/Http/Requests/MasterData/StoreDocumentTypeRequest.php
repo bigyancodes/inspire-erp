@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Http\Requests\MasterData;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class StoreDocumentTypeRequest extends FormRequest
+{
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'code' => ['required', 'string', 'max:50', 'unique:document_types,code'],
+            'is_required' => ['nullable', 'boolean'],
+            'has_expiry' => ['nullable', 'boolean'],
+            'max_file_size_mb' => ['required', 'integer', 'min:1', 'max:50'],
+            'allowed_extensions' => ['required', 'string', 'max:100'],
+            'status' => ['required', 'string', 'in:active,inactive'],
+        ];
+    }
+}
