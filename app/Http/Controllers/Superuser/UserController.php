@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Superuser;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Superuser\StoreUserRequest;
+use App\Http\Requests\Superuser\UpdateUserRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -46,20 +47,14 @@ class UserController extends Controller
         return view('superuser.users.create', compact('roles'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreUserRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:20'],
-            'role' => ['required', 'string', Rule::in(array_keys(User::ROLES))],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-        ]);
+        $validated = $request->validated();
 
         User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'phone' => $validated['phone'],
+            'phone' => $validated['phone'] ?? null,
             'role' => $validated['role'],
             'status' => 'active',
             'password' => Hash::make($validated['password']),
@@ -76,20 +71,14 @@ class UserController extends Controller
         return view('superuser.users.edit', compact('user', 'roles'));
     }
 
-    public function update(Request $request, User $user): RedirectResponse
+    public function update(UpdateUserRequest $request, User $user): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
-            'phone' => ['nullable', 'string', 'max:20'],
-            'role' => ['required', 'string', Rule::in(array_keys(User::ROLES))],
-            'password' => ['nullable', 'string', 'min:8'],
-        ]);
+        $validated = $request->validated();
 
         $data = [
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'phone' => $validated['phone'],
+            'phone' => $validated['phone'] ?? null,
             'role' => $validated['role'],
         ];
 
