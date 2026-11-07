@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CancelCandidatePaymentRequest;
+use App\Http\Requests\StoreCandidatePaymentRequest;
 use App\Models\AuditLog;
 use App\Models\Candidate;
 use App\Models\CandidatePayment;
@@ -104,19 +106,11 @@ class CandidatePaymentController extends Controller
     /**
      * Store a newly created candidate payment receipt in storage.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(StoreCandidatePaymentRequest $request): RedirectResponse
     {
         $this->authorizeAccess();
 
-        $validated = $request->validate([
-            'candidate_id' => ['required', 'exists:candidates,id'],
-            'amount' => ['required', 'numeric', 'min:1'],
-            'payment_method' => ['required', 'string', 'in:'.implode(',', array_keys(CandidatePayment::PAYMENT_METHODS))],
-            'payment_type' => ['required', 'string', 'in:'.implode(',', array_keys(CandidatePayment::PAYMENT_TYPES))],
-            'reference_number' => ['nullable', 'string', 'max:100'],
-            'receipt_date' => ['required', 'date'],
-            'remarks' => ['nullable', 'string', 'max:1000'],
-        ]);
+        $validated = $request->validated();
 
         $payment = CandidatePayment::create([
             'candidate_id' => $validated['candidate_id'],
@@ -157,7 +151,7 @@ class CandidatePaymentController extends Controller
     /**
      * Cancel an issued payment receipt voucher.
      */
-    public function cancel(Request $request, CandidatePayment $payment): RedirectResponse
+    public function cancel(CancelCandidatePaymentRequest $request, CandidatePayment $payment): RedirectResponse
     {
         if (! auth()->user()->hasRole(['account', 'head', 'superuser'])) {
             abort(403, 'Unauthorized. Only accounts officers or management can cancel receipt vouchers.');
@@ -167,9 +161,7 @@ class CandidatePaymentController extends Controller
             return back()->with('error', 'This receipt is already marked as cancelled.');
         }
 
-        $validated = $request->validate([
-            'cancellation_reason' => ['required', 'string', 'min:5', 'max:500'],
-        ]);
+        $validated = $request->validated();
 
         $payment->update([
             'status' => CandidatePayment::STATUS_CANCELLED,
