@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreProCommissionRequest;
 use App\Models\Candidate;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
@@ -111,16 +112,11 @@ class ProCommissionController extends Controller
     /**
      * Store a newly created PRO commission entry.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(StoreProCommissionRequest $request): RedirectResponse
     {
         $this->authorizeManagement();
 
-        $validated = $request->validate([
-            'pro_id' => ['required', 'exists:users,id'],
-            'candidate_id' => ['required', 'exists:candidates,id'],
-            'amount' => ['required', 'numeric', 'min:1'],
-            'remarks' => ['nullable', 'string', 'max:500'],
-        ]);
+        $validated = $request->validated();
 
         $commission = ProCommission::create([
             'pro_id' => $validated['pro_id'],
