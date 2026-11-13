@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\RejectExpenseRequest;
+use App\Http\Requests\StoreExpenseRequest;
 use App\Models\AuditLog;
 use App\Models\Candidate;
 use App\Models\Demand;
@@ -106,23 +108,11 @@ class ExpenseController extends Controller
     /**
      * Store a newly recorded expense in storage.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(StoreExpenseRequest $request): RedirectResponse
     {
         $this->authorizeAccess();
 
-        $validated = $request->validate([
-            'expense_category_id' => ['required', 'exists:expense_categories,id'],
-            'candidate_id' => ['nullable', 'exists:candidates,id'],
-            'demand_id' => ['nullable', 'exists:demands,id'],
-            'title' => ['required', 'string', 'max:255'],
-            'amount' => ['required', 'numeric', 'min:1'],
-            'expense_date' => ['required', 'date'],
-            'payee_name' => ['nullable', 'string', 'max:150'],
-            'payment_method' => ['required', 'string', 'in:'.implode(',', array_keys(Expense::PAYMENT_METHODS))],
-            'reference_no' => ['nullable', 'string', 'max:100'],
-            'bill_attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ]);
+        $validated = $request->validated();
 
         $attachmentPath = null;
         if ($request->hasFile('bill_attachment')) {
@@ -201,13 +191,11 @@ class ExpenseController extends Controller
     /**
      * Reject a pending expense (Head or Superuser only).
      */
-    public function reject(Request $request, Expense $expense): RedirectResponse
+    public function reject(RejectExpenseRequest $request, Expense $expense): RedirectResponse
     {
         $this->authorizeApproval();
 
-        $validated = $request->validate([
-            'rejection_reason' => ['required', 'string', 'min:5', 'max:500'],
-        ]);
+        $validated = $request->validated();
 
         $expense->update([
             'approval_status' => Expense::STATUS_REJECTED,
