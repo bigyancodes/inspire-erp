@@ -44,4 +44,11 @@ class CompanyFactory extends Factory
             'status' => 'inactive',
         ]);
     }
+
+    public function forCountry(Country $country): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'country_id' => $country->id,
+        ]);
+    }
 }
