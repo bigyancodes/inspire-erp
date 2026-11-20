@@ -42,4 +42,39 @@ class UserFactory extends Factory
             'email_verified_at' => null,
         ]);
     }
+
+    public function superuser(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => User::ROLE_SUPERUSER, 'status' => 'active']);
+    }
+
+    public function head(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => User::ROLE_HEAD, 'status' => 'active']);
+    }
+
+    public function account(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => User::ROLE_ACCOUNT, 'status' => 'active']);
+    }
+
+    public function documentation(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => User::ROLE_DOCUMENTATION, 'status' => 'active']);
+    }
+
+    public function pro(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => User::ROLE_PRO, 'status' => 'active']);
+    }
+
+    public function reception(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => User::ROLE_RECEPTION, 'status' => 'active']);
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn (array $attributes) => ['status' => 'inactive']);
+    }
 }
