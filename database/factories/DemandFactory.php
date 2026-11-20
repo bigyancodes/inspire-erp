@@ -62,4 +62,20 @@ class DemandFactory extends Factory
             'status' => 'cancelled',
         ]);
     }
+
+    public function expiringSoon(int $days = 15): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => Demand::STATUS_ACTIVE,
+            'expiry_date' => now()->addDays($days),
+        ]);
+    }
+
+    public function forCompany(Company $company): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'company_id' => $company->id,
+            'country_id' => $company->country_id,
+        ]);
+    }
 }
