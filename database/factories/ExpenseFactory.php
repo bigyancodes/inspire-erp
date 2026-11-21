@@ -79,4 +79,19 @@ class ExpenseFactory extends Factory
             'demand_id' => $candidate->demand_id,
         ]);
     }
+
+    public function agencyOverhead(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'candidate_id' => null,
+            'demand_id' => null,
+        ]);
+    }
+
+    public function cash(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'payment_method' => Expense::METHOD_CASH,
+        ]);
+    }
 }
