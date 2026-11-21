@@ -88,4 +88,26 @@ class CandidateDocumentFactory extends Factory
             'is_current' => false,
         ]);
     }
+
+    public function expired(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'expiry_date' => now()->subDays(10),
+        ]);
+    }
+
+    public function expiringSoon(int $days = 15): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'expiry_date' => now()->addDays($days),
+        ]);
+    }
+
+    public function pdf(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'mime_type' => 'application/pdf',
+            'original_name' => 'document.pdf',
+        ]);
+    }
 }
