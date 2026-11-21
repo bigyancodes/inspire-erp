@@ -43,4 +43,11 @@ class DocumentTypeFactory extends Factory
             'status' => 'inactive',
         ]);
     }
+
+    public function withoutExpiry(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'has_expiry' => false,
+        ]);
+    }
 }
