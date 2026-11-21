@@ -132,4 +132,32 @@ class CandidateFactory extends Factory
             'medical_status' => Candidate::MEDICAL_UNFIT,
         ]);
     }
+
+    public function rejected(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => Candidate::STATUS_REJECTED,
+        ]);
+    }
+
+    public function cancelled(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => Candidate::STATUS_CANCELLED,
+        ]);
+    }
+
+    public function passportExpiringSoon(int $months = 3): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'passport_expiry_date' => now()->addMonths($months),
+        ]);
+    }
+
+    public function passportExpired(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'passport_expiry_date' => now()->subMonth(),
+        ]);
+    }
 }
