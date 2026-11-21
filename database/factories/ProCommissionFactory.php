@@ -55,4 +55,20 @@ class ProCommissionFactory extends Factory
             'paid_at' => now(),
         ]);
     }
+
+    public function rejected(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => ProCommission::STATUS_REJECTED,
+            'approved_by' => User::factory(),
+            'approved_at' => now(),
+        ]);
+    }
+
+    public function forPro(User $pro): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'pro_id' => $pro->id,
+        ]);
+    }
 }
