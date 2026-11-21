@@ -54,4 +54,26 @@ class CandidatePaymentFactory extends Factory
             'cancelled_at' => now(),
         ]);
     }
+
+    public function cash(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'payment_method' => CandidatePayment::METHOD_CASH,
+            'reference_number' => null,
+        ]);
+    }
+
+    public function bankTransfer(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'payment_method' => CandidatePayment::METHOD_BANK_TRANSFER,
+        ]);
+    }
+
+    public function forCandidate(Candidate $candidate): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'candidate_id' => $candidate->id,
+        ]);
+    }
 }
