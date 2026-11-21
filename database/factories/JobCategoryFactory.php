@@ -38,4 +38,18 @@ class JobCategoryFactory extends Factory
             'status' => 'inactive',
         ]);
     }
+
+    public function skilled(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'skill_level' => JobCategory::SKILL_SKILLED,
+        ]);
+    }
+
+    public function unskilled(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'skill_level' => JobCategory::SKILL_UNSKILLED,
+        ]);
+    }
 }
