@@ -37,4 +37,18 @@ class ExpenseCategoryFactory extends Factory
             'status' => 'inactive',
         ]);
     }
+
+    public function forAgency(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'applicable_to' => ExpenseCategory::APPLICABLE_AGENCY,
+        ]);
+    }
+
+    public function forCandidates(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'applicable_to' => ExpenseCategory::APPLICABLE_CANDIDATE,
+        ]);
+    }
 }
